@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Схема базы — SQL-тренажёр{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li aria-current="page">Схема базы</li>
+    </ol>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">Учебная база Chinook</p>
+    <h1>Схема базы данных</h1>
+    <p class="lead">Используйте названия таблиц, типы полей и связи между ними при составлении запросов.</p>
+  </header>
+
+  {% if not chinook_available %}
+    <div class="notice notice--warning" role="alert">
+      <strong>База Chinook недоступна.</strong>
+      <p>Схему невозможно загрузить до восстановления локальной базы данных.</p>
+    </div>
+  {% elif db_error %}
+    <div class="notice notice--error" role="alert">
+      <strong>Не удалось прочитать схему базы данных.</strong>
+      <p>{{ db_error }}</p>
+    </div>
+  {% elif tables %}
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Структура данных</p>
+        <h2>Таблицы и связи</h2>
+      </div>
+      <p class="muted">Доступно таблиц: {{ tables|length }}</p>
+    </div>
+
+    <div class="schema-grid">
+      {% for table in tables %}
+        <article class="card schema-card">
+          <div class="card-topline">
+            <h2><code>{{ table.name }}</code></h2>
+            <span class="row-count">{{ table.row_count }} строк</span>
+          </div>
+
+          <h3>Поля</h3>
+          <ul class="column-list">
+            {% for column in table.columns %}
+              <li>
+                <div class="column-heading">
+                  <code>{{ column.name }}</code>
+                  <span class="column-type">{{ column.type }}</span>
+                </div>
+                {% if column.pk or column.notnull %}
+                  <div class="column-flags">
+                    {% if column.pk %}<span>Первичный ключ</span>{% endif %}
+                    {% if column.notnull %}<span>NOT NULL</span>{% endif %}
+                  </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+
+          {% if table.foreign_keys %}
+            <h3>Внешние ключи</h3>
+            <ul class="foreign-key-list">
+              {% for fk in table.foreign_keys %}
+                <li>
+                  <code>{{ fk['from'] }}</code>
+                  <span aria-hidden="true"> → </span>
+                  <span class="visually-hidden"> ссылается на </span>
+                  <code>{{ fk.to_table }}.{{ fk.to_column }}</code>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted schema-no-keys">Внешних ключей нет.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h2>Схема пуста</h2>
+      <p>База доступна, но сведения о таблицах не найдены.</p>
+    </div>
+  {% endif %}
+{% endblock %}

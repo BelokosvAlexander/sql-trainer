@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}SQL-тренажёр{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('main.index') }}" aria-label="SQL-тренажёр — главная страница">
+        <span class="brand-mark" aria-hidden="true">SQL</span>
+        <span>Тренажёр запросов</span>
+      </a>
+      <nav class="main-nav" aria-label="Основная навигация">
+        <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Темы</a>
+        <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схема базы</a>
+        <a href="{{ url_for('main.attempts') }}"{% if request.endpoint == 'main.attempts' %} aria-current="page"{% endif %}>История</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list" aria-label="Системные сообщения">
+          {% for category, message in messages %}
+            {% set flash_class = 'flash--info' %}
+            {% if category in ['error', 'danger'] %}
+              {% set flash_class = 'flash--error' %}
+            {% elif category == 'warning' %}
+              {% set flash_class = 'flash--warning' %}
+            {% elif category == 'success' %}
+              {% set flash_class = 'flash--success' %}
+            {% endif %}
+            <div class="flash {{ flash_class }}" role="{% if category in ['error', 'danger'] %}alert{% else %}status{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Локальная среда для практики SQL на учебной базе Chinook.</p>
+      <a href="{{ url_for('main.schema') }}">Открыть справочник схемы</a>
+    </div>
+  </footer>
+</body>
+</html>

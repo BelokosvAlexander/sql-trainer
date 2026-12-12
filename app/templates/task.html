@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}{{ task.title }} — SQL-тренажёр{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li><a href="{{ url_for('main.topic', slug=task.topic_slug) }}">{{ task.topic_title }}</a></li>
+      <li aria-current="page">{{ task.title }}</li>
+    </ol>
+  </nav>
+
+  <header class="page-header page-header--task">
+    <div class="card-topline">
+      <p class="eyebrow">Практическое задание</p>
+      {% set difficulty_class = {1: 'easy', 2: 'medium', 3: 'hard'}.get(task.difficulty, 'easy') %}
+      <span class="difficulty difficulty--{{ difficulty_class }}">
+        {% if task.difficulty == 1 %}Начальная сложность
+        {% elif task.difficulty == 2 %}Средняя сложность
+        {% elif task.difficulty == 3 %}Высокая сложность
+        {% else %}Сложность: {{ task.difficulty }}
+        {% endif %}
+      </span>
+    </div>
+    <h1>{{ task.title }}</h1>
+    <div class="task-prompt">{{ task.prompt }}</div>
+    {% if task.hint %}
+      <details class="hint">
+        <summary>Показать подсказку</summary>
+        <div class="hint-content">{{ task.hint }}</div>
+      </details>
+    {% endif %}
+  </header>
+
+  <div class="task-layout">
+    <div class="task-workspace">
+      <section class="panel editor-panel" aria-labelledby="editor-title">
+        <div class="section-heading section-heading--compact">
+          <div>
+            <p class="eyebrow">Редактор</p>
+            <h2 id="editor-title">SQL-запрос</h2>
+          </div>
+          <span class="muted">До 20 000 символов</span>
+        </div>
+
+        <form action="{{ url_for('main.run_task', slug=task.slug) }}" method="post" class="sql-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field-label" for="sql">Введите запрос</label>
+          {% set query_failed = result is not none and result.status in ['sql_error', 'rejected', 'timeout'] %}
+          <textarea id="sql" name="sql" class="sql-input" rows="14" required maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-describedby="sql-help{% if result is not none and result.error_message %} query-error{% endif %}"{% if query_failed %} aria-invalid="true"{% endif %}>{{ submitted_sql if submitted_sql is not none else task.starter_sql }}</textarea>
+          <p id="sql-help" class="field-help">Сначала можно выполнить запрос и изучить результат, затем отправить его на проверку.</p>
+          <div class="form-actions">
+            <button class="button button--secondary" type="submit" formaction="{{ url_for('main.run_task', slug=task.slug) }}">Выполнить SQL</button>
+            <button class="button button--primary" type="submit" formaction="{{ url_for('main.check_task', slug=task.slug) }}">Проверить решение</button>
+          </div>
+        </form>
+      </section>
+
+      {% if submitted %}
+        <div id="submission-feedback" tabindex="-1" autofocus class="submission-feedback">
+      {% endif %}
+      {% if check is not none %}
+        <section class="notice check-result {% if check.is_correct %}notice--success{% elif check.status == 'incorrect' %}notice--error{% else %}notice--warning{% endif %}" aria-labelledby="check-title" role="status">
+          <div class="card-topline">
+            <h2 id="check-title">Результат проверки</h2>
+            <span class="status status--{{ check.status }}">
+              {% if check.status == 'correct' %}Верно
+              {% elif check.status == 'incorrect' %}Неверно
+              {% elif check.status == 'sql_error' %}Ошибка SQL
+              {% elif check.status == 'rejected' %}Запрос отклонён
+              {% elif check.status == 'limit_exceeded' %}Превышен лимит
+              {% elif check.status == 'timeout' %}Превышено время
+              {% elif check.status == 'task_config_error' %}Ошибка настройки задания
+              {% else %}Проверка не завершена
+              {% endif %}
+            </span>
+          </div>
+          <p>{{ check.message }}</p>
+        </section>
+      {% endif %}
+
+      {% if result is not none %}
+        <section class="panel result-panel" aria-labelledby="result-title">
+          <div class="section-heading section-heading--compact">
+            <div>
+              <p class="eyebrow">Вывод базы данных</p>
+              <h2 id="result-title">Результат запроса</h2>
+            </div>
+            <span class="status status--{{ result.status }}">
+              {% if result.status == 'correct' %}Верно
+              {% elif result.status == 'incorrect' %}Неверно
+              {% elif result.status == 'sql_error' %}Ошибка SQL
+              {% elif result.status == 'rejected' %}Запрос отклонён
+              {% elif result.status == 'limit_exceeded' %}Превышен лимит
+              {% elif result.status == 'timeout' %}Превышено время
+              {% elif result.status == 'task_config_error' %}Ошибка настройки задания
+              {% elif result.status in ['ok', 'success'] %}Выполнено
+              {% else %}{{ result.status|replace('_', ' ') }}
+              {% endif %}
+            </span>
+          </div>
+
+          {% if result.error_message %}
+            <div id="query-error" class="query-message {% if result.result_overflow %}query-message--warning{% else %}query-message--error{% endif %}" role="alert">
+              <strong>{% if result.result_overflow %}Превышен лимит результата.{% else %}Запрос не выполнен.{% endif %}</strong>
+              <p>{{ result.error_message }}</p>
+            </div>
+          {% endif %}
+
+          {% if result.row_count > result.display_rows|length %}
+            <div class="query-message query-message--warning" role="status">
+              Показаны первые {{ result.display_rows|length }} из {{ result.row_count }} считанных строк.
+            </div>
+          {% endif %}
+
+          {% if result.columns and result.status == 'ok' %}
+            <div class="result-scroll" role="region" aria-label="Таблица результата SQL-запроса" tabindex="0">
+              <table class="result-table">
+                <caption class="visually-hidden">Строки, возвращённые SQL-запросом</caption>
+                <thead>
+                  <tr>
+                    {% for column in result.columns %}
+                      <th scope="col"><code>{{ column }}</code></th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% if result.display_rows %}
+                    {% for row in result.display_rows %}
+                      <tr>
+                        {% for column in result.columns %}
+                          {% set cell = row[column] if row is mapping else row[loop.index0] %}
+                          <td>{% if cell is none %}<span class="null-value">NULL</span>{% else %}{{ cell }}{% endif %}</td>
+                        {% endfor %}
+                      </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="{{ result.columns|length }}" class="empty-cell">Запрос не вернул строк.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          {% elif not result.error_message %}
+            <p class="muted">Табличный результат отсутствует.</p>
+          {% endif %}
+
+          <dl class="result-meta">
+            {% if result.row_count is not none %}
+              <div><dt>Считано строк</dt><dd>{{ result.row_count }}</dd></div>
+            {% endif %}
+            {% if result.duration_ms is not none %}
+              <div><dt>Время</dt><dd>{{ result.duration_ms }} мс</dd></div>
+            {% endif %}
+          </dl>
+        </section>
+      {% endif %}
+      {% if submitted %}</div>{% endif %}
+    </div>
+
+    <aside class="task-sidebar" aria-labelledby="task-schema-title">
+      <section class="panel schema-summary">
+        <p class="eyebrow">Справочник</p>
+        <h2 id="task-schema-title">Схема для задания</h2>
+        {% if db_error %}
+          <div class="notice notice--warning" role="alert">
+            <strong>Не удалось загрузить схему.</strong>
+            <p>{{ db_error }}</p>
+          </div>
+        {% endif %}
+        {% if tables %}
+          <p class="muted">Доступные таблицы, поля и ограничения.</p>
+          <div class="schema-details-list">
+            {% for table in tables %}
+              <details class="schema-details">
+                <summary>
+                  <code>{{ table.name }}</code>
+                  {% if table.row_count is defined %}<span>{{ table.row_count }} строк</span>{% endif %}
+                </summary>
+                <ul class="column-list">
+                  {% for column in table.columns %}
+                    <li>
+                      <div class="column-heading">
+                        <code>{{ column.name }}</code>
+                        <span class="column-type">{{ column.type }}</span>
+                      </div>
+                      {% if column.pk or column.notnull %}
+                        <div class="column-flags">
+                          {% if column.pk %}<span>Первичный ключ</span>{% endif %}
+                          {% if column.notnull %}<span>NOT NULL</span>{% endif %}
+                        </div>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if table.foreign_keys is defined and table.foreign_keys %}
+                  <h3>Внешние ключи</h3>
+                  <ul class="foreign-key-list">
+                    {% for fk in table.foreign_keys %}
+                      <li>
+                        <code>{{ fk['from'] }}</code>
+                        <span aria-hidden="true"> → </span>
+                        <span class="visually-hidden"> ссылается на </span>
+                        <code>{{ fk.to_table }}.{{ fk.to_column }}</code>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </details>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">Схема для этого задания недоступна.</p>
+        {% endif %}
+        <a class="text-link" href="{{ url_for('main.schema') }}">Полная схема базы<span aria-hidden="true"> →</span></a>
+      </section>
+    </aside>
+  </div>
+
+  <nav class="task-navigation" aria-label="Переход между заданиями">
+    {% if neighbours.previous %}
+      <a class="button button--secondary" href="{{ url_for('main.task_detail', slug=neighbours.previous.slug) }}" rel="prev">← {{ neighbours.previous.title }}</a>
+    {% else %}
+      <span></span>
+    {% endif %}
+    <a class="text-link" href="{{ url_for('main.topic', slug=task.topic_slug) }}">Все задания темы</a>
+    {% if neighbours.next %}
+      <a class="button button--primary" href="{{ url_for('main.task_detail', slug=neighbours.next.slug) }}" rel="next">{{ neighbours.next.title }} →</a>
+    {% else %}
+      <span></span>
+    {% endif %}
+  </nav>
+{% endblock %}

@@ -1,0 +1,9 @@
+{
+  "name": "sql-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Локальный SQL-тренажёр на Flask и SQLite",
+  "scripts": {
+    "dev": "node scripts/dev.mjs"
+  }
+}

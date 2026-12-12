@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{{ topic.title }} — SQL-тренажёр{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li aria-current="page">{{ topic.title }}</li>
+    </ol>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">Учебная тема</p>
+    <h1>{{ topic.title }}</h1>
+    <p class="lead">{{ topic.description }}</p>
+    <p class="muted">Заданий в теме: {{ tasks|length }}</p>
+  </header>
+
+  {% if tasks %}
+    <ol class="task-list" aria-label="Задания темы">
+      {% for task in tasks %}
+        <li>
+          <article class="card task-card">
+            <div class="task-card__number" aria-hidden="true">{{ task.position }}</div>
+            <div class="task-card__body">
+              <div class="card-topline">
+                <span class="sequence">Задание {{ task.position }}</span>
+                {% if task.solved %}
+                  <span class="status status--correct">Решено</span>
+                {% elif task.last_status %}
+                  <span class="status status--{{ task.last_status }}">
+                    {% if task.last_status == 'correct' %}Верно
+                    {% elif task.last_status == 'incorrect' %}Неверно
+                    {% elif task.last_status == 'sql_error' %}Ошибка SQL
+                    {% elif task.last_status == 'rejected' %}Запрос отклонён
+                    {% elif task.last_status == 'limit_exceeded' %}Превышен лимит
+                    {% elif task.last_status == 'timeout' %}Превышено время
+                    {% elif task.last_status == 'task_config_error' %}Ошибка настройки задания
+                    {% elif task.last_status in ['ok', 'success'] %}Выполнено
+                    {% else %}{{ task.last_status|replace('_', ' ') }}
+                    {% endif %}
+                  </span>
+                {% else %}
+                  <span class="status status--neutral">Не начато</span>
+                {% endif %}
+              </div>
+              <h2><a href="{{ url_for('main.task_detail', slug=task.slug) }}">{{ task.title }}</a></h2>
+              <div class="task-card__footer">
+                {% set difficulty_class = {1: 'easy', 2: 'medium', 3: 'hard'}.get(task.difficulty, 'easy') %}
+                <span class="difficulty difficulty--{{ difficulty_class }}">
+                  Сложность:
+                  {% if task.difficulty == 1 %}начальная
+                  {% elif task.difficulty == 2 %}средняя
+                  {% elif task.difficulty == 3 %}высокая
+                  {% else %}{{ task.difficulty }}
+                  {% endif %}
+                </span>
+                <a class="text-link" href="{{ url_for('main.task_detail', slug=task.slug) }}" aria-label="Перейти к заданию «{{ task.title }}»">Перейти к заданию<span aria-hidden="true"> →</span></a>
+              </div>
+            </div>
+          </article>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <div class="empty-state">
+      <h2>В этой теме пока нет заданий</h2>
+      <p>Вернитесь к списку и выберите другую тему.</p>
+      <a class="button button--secondary" href="{{ url_for('main.index') }}">Все темы</a>
+    </div>
+  {% endif %}
+{% endblock %}

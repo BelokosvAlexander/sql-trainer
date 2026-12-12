@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}История попыток — SQL-тренажёр{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li aria-current="page">История попыток</li>
+    </ol>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">Журнал работы</p>
+    <h1>История попыток</h1>
+    <p class="lead">Здесь сохраняются выполненные запросы, результаты проверки, время выполнения пользовательского SQL и число считанных строк.</p>
+  </header>
+
+  {% if attempts %}
+    <section aria-labelledby="attempt-list-title">
+      <div class="section-heading section-heading--compact">
+        <h2 id="attempt-list-title">Последние действия</h2>
+        <p class="muted">Показано последних записей: {{ attempts|length }} (не более 50)</p>
+      </div>
+
+      <ol class="attempt-list">
+        {% for attempt in attempts %}
+          <li>
+            <article class="card attempt-card">
+              <div class="attempt-card__header">
+                <div>
+                  <p class="attempt-action">
+                    {% if attempt.action == 'run' %}Выполнение запроса
+                    {% elif attempt.action == 'check' %}Проверка решения
+                    {% else %}{{ attempt.action }}
+                    {% endif %}
+                  </p>
+                  <h2>
+                    {% if attempt.task_is_active %}
+                      <a href="{{ url_for('main.task_detail', slug=attempt.task_slug) }}">{{ attempt.task_title }}</a>
+                    {% else %}
+                      {{ attempt.task_title }} <span class="muted">(архивное задание)</span>
+                    {% endif %}
+                  </h2>
+                </div>
+                <span class="status status--{{ attempt.status }}">
+                  {% if attempt.status == 'correct' %}Верно
+                  {% elif attempt.status == 'incorrect' %}Неверно
+                  {% elif attempt.status == 'sql_error' %}Ошибка SQL
+                  {% elif attempt.status == 'rejected' %}Запрос отклонён
+                  {% elif attempt.status == 'limit_exceeded' %}Превышен лимит
+                  {% elif attempt.status == 'timeout' %}Превышено время
+                  {% elif attempt.status == 'task_config_error' %}Ошибка настройки задания
+                  {% elif attempt.status in ['ok', 'success'] %}Выполнено
+                  {% else %}{{ attempt.status|replace('_', ' ') }}
+                  {% endif %}
+                </span>
+              </div>
+
+              <dl class="attempt-meta">
+                <div><dt>Дата</dt><dd><time datetime="{{ attempt.created_at }}">{{ attempt.created_at|replace('T', ' ')|replace('Z', ' UTC') }}</time></dd></div>
+                {% if attempt.duration_ms is not none %}<div><dt>Время пользовательского SQL</dt><dd>{{ attempt.duration_ms }} мс</dd></div>{% endif %}
+                {% if attempt.row_count is not none %}<div><dt>Считано строк</dt><dd>{{ attempt.row_count }}</dd></div>{% endif %}
+                {% if attempt.is_correct is not none %}
+                  <div><dt>Решение</dt><dd>{% if attempt.is_correct %}Принято{% else %}Не принято{% endif %}</dd></div>
+                {% endif %}
+              </dl>
+
+              <details class="attempt-sql">
+                <summary>Показать SQL</summary>
+                <pre class="sql-snippet" tabindex="0" role="region" aria-label="SQL задания «{{ attempt.task_title }}»"><code>{{ attempt.sql_text }}</code></pre>
+              </details>
+
+              {% if attempt.task_is_active %}
+                <a class="text-link" href="{{ url_for('main.task_detail', slug=attempt.task_slug) }}" aria-label="Вернуться к заданию «{{ attempt.task_title }}»">Вернуться к заданию<span aria-hidden="true"> →</span></a>
+              {% endif %}
+            </article>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% else %}
+    <div class="empty-state">
+      <h2>История пока пуста</h2>
+      <p>Выполните запрос или проверьте решение — запись появится здесь автоматически.</p>
+      <a class="button button--primary" href="{{ url_for('main.index') }}">Выбрать задание</a>
+    </div>
+  {% endif %}
+{% endblock %}

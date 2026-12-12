@@ -1,0 +1,179 @@
+import sqlite3
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    render_template,
+    request,
+    session,
+)
+
+from . import repositories
+from .comparison import compare_results
+from .db import get_schema_tables
+from .models import CheckResult
+from .sql_runner import run_query
+
+
+bp = Blueprint("main", __name__)
+
+
+def _client_id() -> str:
+    return session["client_id"]
+
+
+def _task_or_404(slug: str):
+    task = repositories.get_task(slug)
+    if task is None:
+        from flask import abort
+
+        abort(404)
+    return task
+
+
+def _render_task(task, *, submitted_sql: str, result=None, check=None):
+    try:
+        tables = get_schema_tables(task["slug"])
+        db_error = None
+    except (OSError, sqlite3.Error):
+        tables = []
+        current_app.logger.exception("Не удалось прочитать схему Chinook")
+        db_error = "Проверьте файл data/chinook.db и повторите попытку."
+    return render_template(
+        "task.html",
+        task=task,
+        tables=tables,
+        submitted_sql=submitted_sql,
+        result=result,
+        check=check,
+        neighbours=repositories.get_task_neighbours(task["id"]),
+        submitted=request.method == "POST",
+        db_error=db_error,
+    )
+
+
+def _save_attempt_safely(**attempt) -> None:
+    try:
+        repositories.save_attempt(**attempt)
+    except sqlite3.Error:
+        current_app.logger.exception("Не удалось сохранить попытку в служебную базу")
+        flash(
+            "Запрос обработан, но попытка не сохранена: служебная база временно недоступна.",
+            "warning",
+        )
+
+
+@bp.get("/favicon.ico")
+def favicon():
+    return "", 204
+
+
+@bp.get("/")
+def index():
+    stats = repositories.get_stats(_client_id())
+    return render_template(
+        "index.html",
+        topics=repositories.get_topics(_client_id()),
+        stats=stats,
+    )
+
+
+@bp.get("/topics/<slug>")
+def topic(slug: str):
+    topic_row = repositories.get_topic(slug, _client_id())
+    if topic_row is None:
+        from flask import abort
+
+        abort(404)
+    tasks = repositories.get_tasks_for_topic(topic_row["id"], _client_id())
+    return render_template("topic.html", topic=topic_row, tasks=tasks)
+
+
+@bp.get("/tasks/<slug>")
+def task_detail(slug: str):
+    task = _task_or_404(slug)
+    return _render_task(task, submitted_sql=task["starter_sql"])
+
+
+@bp.get("/schema")
+def schema():
+    try:
+        tables = get_schema_tables()
+        db_error = None
+    except (OSError, sqlite3.Error):
+        tables = []
+        current_app.logger.exception("Не удалось прочитать схему Chinook")
+        db_error = "Проверьте файл data/chinook.db и повторите попытку."
+    return render_template("schema.html", tables=tables, db_error=db_error)
+
+
+@bp.get("/attempts")
+def attempts():
+    return render_template(
+        "attempts.html",
+        attempts=repositories.get_attempts(_client_id()),
+    )
+
+
+@bp.post("/tasks/<slug>/run")
+def run_task(slug: str):
+    task = _task_or_404(slug)
+    sql = request.form.get("sql", "")
+    result = run_query(sql, task["row_limit"])
+    _save_attempt_safely(
+        task_id=task["id"],
+        client_id=_client_id(),
+        sql_text=sql,
+        action="run",
+        status=result.status,
+        is_correct=None,
+        row_count=result.row_count,
+        result_overflow=result.result_overflow,
+        error_message=result.error_message,
+        duration_ms=result.duration_ms,
+    )
+    return _render_task(task, submitted_sql=sql, result=result)
+
+
+@bp.post("/tasks/<slug>/check")
+def check_task(slug: str):
+    task = _task_or_404(slug)
+    sql = request.form.get("sql", "")
+    actual = run_query(sql, task["row_limit"])
+    check = None
+    status = actual.status
+
+    if actual.status == "ok":
+        expected = run_query(task["solution_sql"], task["row_limit"])
+        if expected.status != "ok" or expected.result_overflow:
+            status = "task_config_error"
+            check = CheckResult(
+                None,
+                status,
+                "Эталонный запрос настроен неправильно. Обратитесь к преподавателю.",
+            )
+        else:
+            check = compare_results(actual, expected, bool(task["order_matters"]))
+            status = check.status
+    else:
+        check = CheckResult(
+            False,
+            actual.status,
+            "Решение не проверено: запрос не выполнен. Подробности приведены ниже.",
+        )
+
+    _save_attempt_safely(
+        task_id=task["id"],
+        client_id=_client_id(),
+        sql_text=sql,
+        action="check",
+        status=status,
+        is_correct=None if check.is_correct is None else int(check.is_correct),
+        row_count=actual.row_count,
+        result_overflow=actual.result_overflow,
+        error_message=actual.error_message or (None if check.is_correct else check.message),
+        duration_ms=actual.duration_ms,
+    )
+    return _render_task(task, submitted_sql=sql, result=actual, check=check)
