@@ -4,7 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>{% block title %}SQL-тренажёр{% endblock %}</title>
+  {% set page_title = self.title()|trim %}
+  {% set page_description = self.meta_description()|trim %}
+  <title>{{ page_title }}</title>
+  {% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебной базе Chinook: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}
+  <meta name="description" content="{{ page_description }}">
+  <meta name="robots" content="{{ 'noindex,follow' if noindex else 'index,follow,max-image-preview:large' }}">
+  {% if canonical_path is defined or not noindex %}
+    <link rel="canonical" href="{{ public_base_url ~ canonical_path|default(request.path) }}">
+    <meta property="og:url" content="{{ public_base_url ~ canonical_path|default(request.path) }}">
+  {% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SQL-тренажёр">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:image" content="{{ public_base_url ~ url_for('static', filename='og-sql-trainer.png') }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SQL-тренажёр — практические задания на базе Chinook">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_description }}">
+  <meta name="twitter:image" content="{{ public_base_url ~ url_for('static', filename='og-sql-trainer.png') }}">
+  <link rel="icon" href="{{ url_for('main.favicon') }}" sizes="48x48">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='favicon-192.png') }}" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}" sizes="180x180">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -50,7 +76,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>Локальная среда для практики SQL на учебной базе Chinook.</p>
+      <p>Онлайн-среда для практики SQL на учебной базе Chinook.</p>
       <a href="{{ url_for('main.schema') }}">Открыть справочник схемы</a>
     </div>
   </footer>

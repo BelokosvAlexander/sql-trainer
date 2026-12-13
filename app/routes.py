@@ -3,11 +3,13 @@ from pathlib import Path
 
 from flask import (
     Blueprint,
+    Response,
     current_app,
     flash,
     render_template,
     request,
     session,
+    url_for,
 )
 
 from . import repositories
@@ -51,6 +53,8 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None):
         neighbours=repositories.get_task_neighbours(task["id"]),
         submitted=request.method == "POST",
         db_error=db_error,
+        canonical_path=url_for("main.task_detail", slug=task["slug"]),
+        noindex=request.method == "POST",
     )
 
 
@@ -67,7 +71,28 @@ def _save_attempt_safely(**attempt) -> None:
 
 @bp.get("/favicon.ico")
 def favicon():
-    return "", 204
+    return current_app.send_static_file("favicon.ico")
+
+
+@bp.get("/robots.txt")
+def robots():
+    sitemap_url = f"{current_app.config['PUBLIC_BASE_URL']}/sitemap.xml"
+    return Response(
+        f"User-agent: *\nAllow: /\n\nSitemap: {sitemap_url}\n",
+        mimetype="text/plain",
+    )
+
+
+@bp.get("/sitemap.xml")
+def sitemap():
+    slugs = repositories.get_sitemap_slugs()
+    paths = [url_for("main.index"), url_for("main.schema")]
+    paths.extend(url_for("main.topic", slug=slug) for slug in slugs["topics"])
+    paths.extend(url_for("main.task_detail", slug=slug) for slug in slugs["tasks"])
+    return Response(
+        render_template("sitemap.xml", paths=paths),
+        mimetype="application/xml",
+    )
 
 
 @bp.get("/")
@@ -114,6 +139,7 @@ def attempts():
     return render_template(
         "attempts.html",
         attempts=repositories.get_attempts(_client_id()),
+        noindex=True,
     )
 
 

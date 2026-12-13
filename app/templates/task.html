@@ -2,6 +2,8 @@
 
 {% block title %}{{ task.title }} — SQL-тренажёр{% endblock %}
 
+{% block meta_description %}Практика SQL: {{ task.prompt|striptags|truncate(140, true, '…') }}{% endblock %}
+
 {% block content %}
   <nav class="breadcrumbs" aria-label="Хлебные крошки">
     <ol>

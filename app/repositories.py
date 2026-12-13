@@ -1,6 +1,26 @@
 from .db import get_app_db
 
 
+def get_sitemap_slugs() -> dict:
+    connection = get_app_db()
+    topics = connection.execute(
+        "SELECT slug FROM topics ORDER BY position"
+    ).fetchall()
+    tasks = connection.execute(
+        """
+        SELECT t.slug
+        FROM tasks AS t
+        JOIN topics AS p ON p.id = t.topic_id
+        WHERE t.is_active = 1
+        ORDER BY p.position, t.position, t.id
+        """
+    ).fetchall()
+    return {
+        "topics": [row["slug"] for row in topics],
+        "tasks": [row["slug"] for row in tasks],
+    }
+
+
 def get_topics(client_id: str) -> list:
     return get_app_db().execute(
         """

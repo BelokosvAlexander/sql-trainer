@@ -101,6 +101,9 @@ def create_app(test_config=None) -> Flask:
         FORCE_HTTPS=_environment_flag("FORCE_HTTPS", production),
         TRUST_PROXY_HEADERS=_environment_flag("TRUST_PROXY_HEADERS", False),
         TRUSTED_HOSTS=_trusted_hosts(),
+        PUBLIC_BASE_URL=os.environ.get(
+            "PUBLIC_BASE_URL", "https://belalevale.pythonanywhere.com"
+        ).rstrip("/"),
     )
     if test_config:
         app.config.update(test_config)
@@ -159,6 +162,7 @@ def create_app(test_config=None) -> Flask:
         return {
             "csrf_token": lambda: session["_csrf_token"],
             "chinook_available": Path(app.config["CHINOOK_DATABASE"]).is_file(),
+            "public_base_url": app.config["PUBLIC_BASE_URL"],
         }
 
     from .routes import bp
@@ -172,6 +176,7 @@ def create_app(test_config=None) -> Flask:
                 status_code=status_code,
                 title=title,
                 message=message,
+                noindex=True,
             ),
             status_code,
         )

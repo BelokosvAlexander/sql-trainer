@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">SQL-тренажёр</title>
+  <rect x="24" y="24" width="976" height="976" rx="210" fill="#102b3e"/>
+  <ellipse cx="512" cy="272" rx="336" ry="130" fill="#fdfefe"/>
+  <path d="M176 270v412c0 72 150 130 336 130s336-58 336-130V270" fill="#fdfefe"/>
+  <path d="M176 472c0 72 150 130 336 130s336-58 336-130M176 594c0 72 150 130 336 130s336-58 336-130" fill="none" stroke="#d5e1e7" stroke-width="24"/>
+  <rect x="122" y="564" width="780" height="294" rx="90" fill="#27766e"/>
+  <text x="512" y="775" fill="#fdfefe" font-family="Segoe UI,Arial,sans-serif" font-size="190" font-weight="700" text-anchor="middle">SQL</text>
+</svg>
