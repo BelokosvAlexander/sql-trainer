@@ -22,8 +22,15 @@ class HeadParser(HTMLParser):
         self.meta = {}
         self.canonicals = []
         self.icons = []
+        self.in_head = False
+        self.in_title = False
+        self.unexpected_head_text = []
 
     def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.in_head = True
+        elif tag == "title":
+            self.in_title = True
         attributes = dict(attrs)
         if tag == "meta" and ("name" in attributes or "property" in attributes):
             key = attributes.get("name") or attributes.get("property")
@@ -32,6 +39,16 @@ class HeadParser(HTMLParser):
             self.canonicals.append(attributes.get("href", ""))
         elif tag == "link" and "icon" in attributes.get("rel", "").split():
             self.icons.append(attributes)
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
+        elif tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_head and not self.in_title and data.strip():
+            self.unexpected_head_text.append(data.strip())
 
 
 class SeoTests(unittest.TestCase):
@@ -126,6 +143,7 @@ class SeoTests(unittest.TestCase):
             path = urlparse(url).path
             with self.subTest(path=path):
                 parser = self.parse(self.client.get(path))
+                self.assertEqual(parser.unexpected_head_text, [])
                 self.assertEqual(len(parser.meta["description"]), 1)
                 description = parser.meta["description"][0]
                 self.assertGreaterEqual(len(description), 50)

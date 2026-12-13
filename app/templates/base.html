@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   {% set page_title = self.title()|trim %}
-  {% set page_description = self.meta_description()|trim %}
+  {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебной базе Chinook: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
+  {% set page_description = page_description_source|trim %}
   <title>{{ page_title }}</title>
-  {% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебной базе Chinook: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}
   <meta name="description" content="{{ page_description }}">
   <meta name="robots" content="{{ 'noindex,follow' if noindex else 'index,follow,max-image-preview:large' }}">
   {% if canonical_path is defined or not noindex %}
