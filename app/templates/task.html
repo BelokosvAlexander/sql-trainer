@@ -48,7 +48,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label class="field-label" for="sql">Введите запрос</label>
           {% set query_failed = result is not none and result.status in ['sql_error', 'rejected', 'timeout'] %}
-          <textarea id="sql" name="sql" class="sql-input" rows="14" required maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-describedby="sql-help{% if result is not none and result.error_message %} query-error{% endif %}"{% if query_failed %} aria-invalid="true"{% endif %}>{{ submitted_sql if submitted_sql is not none else task.starter_sql }}</textarea>
+          <textarea id="sql" name="sql" class="sql-input" rows="14" required maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" placeholder="Напишите SQL-запрос самостоятельно" aria-describedby="sql-help{% if result is not none and result.error_message %} query-error{% endif %}"{% if query_failed %} aria-invalid="true"{% endif %}>{{ submitted_sql if submitted_sql is not none else '' }}</textarea>
           <p id="sql-help" class="field-help">Сначала можно выполнить запрос и изучить результат, затем отправить его на проверку.</p>
           <div class="form-actions">
             <button class="button button--secondary" type="submit" formaction="{{ url_for('main.run_task', slug=task.slug) }}">Выполнить SQL</button>

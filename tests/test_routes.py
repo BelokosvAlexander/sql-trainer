@@ -105,6 +105,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("status status--ok", html)
         self.assertIn("CustomerId", html)
+        self.assertIn("SELECT CustomerId FROM customers WHERE CustomerId = 1", html)
         self.assertEqual(self.saved_attempts()[0][:3], ("run", "ok", None))
 
     def test_check_post_with_csrf_accepts_reference_solution(self):

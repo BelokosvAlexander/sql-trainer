@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -105,7 +106,7 @@ class AllTasksTests(unittest.TestCase):
         self.assertEqual(len(tasks), 25)
         self.assertEqual(actual, EXPECTED_TASKS)
 
-    def test_every_task_page_renders_without_leaking_solution(self):
+    def test_every_task_page_starts_with_empty_editor_and_hides_solution(self):
         tasks = self.load_tasks()
         self.assertEqual(len(tasks), 25)
         client = self.app.test_client()
@@ -115,6 +116,14 @@ class AllTasksTests(unittest.TestCase):
                 response = client.get(f"/tasks/{task['slug']}")
                 html = response.get_data(as_text=True)
                 self.assertEqual(response.status_code, 200)
+                editor = re.search(
+                    r"<textarea\b[^>]*>(.*?)</textarea>", html, re.DOTALL
+                )
+                self.assertIsNotNone(editor)
+                self.assertEqual(editor.group(1), "")
+                self.assertIn(
+                    'placeholder="Напишите SQL-запрос самостоятельно"', html
+                )
                 self.assertNotIn(task["solution_sql"], html)
                 self.assertNotIn(str(escape(task["solution_sql"])), html)
 

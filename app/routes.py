@@ -94,7 +94,7 @@ def topic(slug: str):
 @bp.get("/tasks/<slug>")
 def task_detail(slug: str):
     task = _task_or_404(slug)
-    return _render_task(task, submitted_sql=task["starter_sql"])
+    return _render_task(task, submitted_sql="")
 
 
 @bp.get("/schema")
