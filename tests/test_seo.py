@@ -107,8 +107,9 @@ class SeoTests(unittest.TestCase):
         root = ET.fromstring(response.data)
         namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locations = [node.text for node in root.findall("s:url/s:loc", namespace)]
-        self.assertEqual(len(locations), 32)
-        self.assertEqual(len(set(locations)), 32)
+        # 2 общие страницы + 8 тем + 43 задания
+        self.assertEqual(len(locations), 53)
+        self.assertEqual(len(set(locations)), 53)
         self.assertEqual(locations[0], f"{PUBLIC_ORIGIN}/")
         self.assertIn(f"{PUBLIC_ORIGIN}/schema", locations)
         self.assertIn(f"{PUBLIC_ORIGIN}/topics/basics", locations)

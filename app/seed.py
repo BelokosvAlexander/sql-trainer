@@ -1,4 +1,6 @@
 from .extra_tasks import NEW_TASKS, NEW_TOPICS
+from .more_tasks import MORE_TASKS, MORE_TOPICS
+from .tags import set_task_tags, sync_tag_catalog
 
 
 TOPICS = [
@@ -20,7 +22,7 @@ TOPICS = [
         "Скалярные подзапросы, CTE, нумерация строк и нарастающие итоги.",
         3,
     ),
-] + NEW_TOPICS
+] + NEW_TOPICS + MORE_TOPICS
 
 TASKS = [
     {
@@ -385,33 +387,49 @@ TASKS = [
         ),
         "position": 4,
     },
-] + NEW_TASKS
+] + NEW_TASKS + MORE_TASKS
+
+
+DIFFICULTY_BY_TOPIC = {
+    "basics": 1,
+    "joins": 2,
+    "advanced": 3,
+    "text-dates": 2,
+    "sales": 3,
+    "set-subqueries": 3,
+    "functions": 2,
+    "modify": 2,
+}
 
 
 def seed_database(connection) -> None:
-    # Сначала освобождаем уникальные позиции: темы и задания можно переставлять
-    # между запусками, не сталкиваясь с конфликтами UNIQUE при UPSERT.
-    connection.execute("UPDATE topics SET position = -1000000 - id")
-    connection.execute("UPDATE tasks SET position = -1000000 - id")
+    """Синхронизирует встроенный каталог (source = 'seed') с кодом.
+
+    Темы и задания, созданные или изменённые через панель преподавателя,
+    помечены source = 'custom' и при перезапуске не перезаписываются.
+    """
+    # Сначала освобождаем уникальные позиции встроенных записей: их можно
+    # переставлять между запусками, не сталкиваясь с конфликтами UNIQUE.
+    connection.execute(
+        "UPDATE topics SET position = -1000000 - id WHERE source = 'seed'"
+    )
+    connection.execute(
+        "UPDATE tasks SET position = -1000000 - id WHERE source = 'seed'"
+    )
     for slug, title, description, position in TOPICS:
         connection.execute(
             """
-            INSERT INTO topics (slug, title, description, position)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO topics (slug, title, description, position, source)
+            VALUES (?, ?, ?, ?, 'seed')
             ON CONFLICT(slug) DO UPDATE SET
                 title = excluded.title,
                 description = excluded.description,
                 position = excluded.position
+            WHERE topics.source = 'seed'
             """,
             (slug, title, description, position),
         )
-    difficulty_by_topic = {
-        "basics": 1,
-        "joins": 2,
-        "advanced": 3,
-        "text-dates": 2,
-        "sales": 3,
-    }
+    sync_tag_catalog(connection)
     for task in TASKS:
         topic_id = connection.execute(
             "SELECT id FROM topics WHERE slug = ?",
@@ -421,8 +439,9 @@ def seed_database(connection) -> None:
             """
             INSERT INTO tasks (
                 topic_id, slug, title, prompt, hint, difficulty, starter_sql,
-                solution_sql, order_matters, row_limit, position, is_active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 200, ?, 1)
+                solution_sql, order_matters, row_limit, position, is_active,
+                source, kind, check_sql
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 200, ?, 1, 'seed', ?, ?)
             ON CONFLICT(slug) DO UPDATE SET
                 topic_id = excluded.topic_id,
                 title = excluded.title,
@@ -434,7 +453,10 @@ def seed_database(connection) -> None:
                 order_matters = excluded.order_matters,
                 row_limit = excluded.row_limit,
                 position = excluded.position,
-                is_active = excluded.is_active
+                is_active = excluded.is_active,
+                kind = excluded.kind,
+                check_sql = excluded.check_sql
+            WHERE tasks.source = 'seed'
             """,
             (
                 topic_id,
@@ -442,16 +464,23 @@ def seed_database(connection) -> None:
                 task["title"],
                 task["prompt"],
                 task["hint"],
-                difficulty_by_topic[task["topic"]],
+                DIFFICULTY_BY_TOPIC[task["topic"]],
                 task["starter"],
                 task["solution"],
                 int(task.get("order_matters", True)),
                 task["position"],
+                task.get("kind", "query"),
+                task.get("check"),
             ),
         )
+        row = connection.execute(
+            "SELECT id, solution_sql FROM tasks WHERE slug = ?", (task["slug"],)
+        ).fetchone()
+        set_task_tags(connection, row[0], row[1])
     active_slugs = [task["slug"] for task in TASKS]
     placeholders = ",".join("?" for _ in active_slugs)
     connection.execute(
-        f"UPDATE tasks SET is_active = 0 WHERE slug NOT IN ({placeholders})",
+        f"UPDATE tasks SET is_active = 0 "
+        f"WHERE source = 'seed' AND slug NOT IN ({placeholders})",
         active_slugs,
     )

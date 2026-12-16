@@ -21,6 +21,7 @@ EXPECTED_TASKS = [
     ("invoices-2012", "basics", 3, 1),
     ("love-tracks", "basics", 4, 1),
     ("invoices-selected-countries", "basics", 5, 1),
+    ("like-underscore", "basics", 6, 1),
     ("tracks-albums-artists", "joins", 1, 2),
     ("playlist-track-counts", "joins", 2, 2),
     ("employee-managers", "joins", 3, 2),
@@ -41,13 +42,34 @@ EXPECTED_TASKS = [
     ("genre-sales-2010-with-zeros", "sales", 3, 3),
     ("above-average-years", "sales", 4, 3),
     ("support-agent-revenue", "sales", 5, 3),
+    ("contacts-union-all", "set-subqueries", 1, 3),
+    ("countries-full-outer-join", "set-subqueries", 2, 3),
+    ("unsold-artists-not-exists", "set-subqueries", 3, 3),
+    ("customers-above-country-average", "set-subqueries", 4, 3),
+    ("genre-stats-derived-table", "set-subqueries", 5, 3),
+    ("customer-short-names", "functions", 1, 2),
+    ("phone-digits", "functions", 2, 2),
+    ("invoice-rounding", "functions", 3, 2),
+    ("tracks-page-three", "functions", 4, 2),
+    ("track-length-categories", "functions", 5, 2),
+    ("insert-genre", "modify", 1, 2),
+    ("insert-many-playlists", "modify", 2, 2),
+    ("create-reviews-table", "modify", 3, 2),
+    ("alter-add-age", "modify", 4, 2),
+    ("update-jazz-prices", "modify", 5, 2),
+    ("delete-tv-show-links", "modify", 6, 2),
+    ("insert-select-top-customers", "modify", 7, 2),
 ]
+TASK_COUNT = len(EXPECTED_TASKS)
 EXPECTED_TOPICS = [
     ("basics", "Основы SELECT"),
     ("joins", "Соединения и агрегация"),
     ("advanced", "Подзапросы и оконные функции"),
     ("text-dates", "Текст, даты и NULL"),
     ("sales", "Аналитика продаж"),
+    ("set-subqueries", "Объединения и подзапросы"),
+    ("functions", "Функции и пагинация"),
+    ("modify", "Изменение данных (песочница)"),
 ]
 
 
@@ -96,19 +118,19 @@ class AllTasksTests(unittest.TestCase):
             data={"sql": solution_sql, "csrf_token": csrf_token},
         )
 
-    def test_all_25_tasks_are_seeded_with_correct_metadata(self):
+    def test_all_tasks_are_seeded_with_correct_metadata(self):
         tasks = self.load_tasks()
         actual = [
             (task["slug"], task["topic_slug"], task["position"], task["difficulty"])
             for task in tasks
         ]
 
-        self.assertEqual(len(tasks), 25)
+        self.assertEqual(len(tasks), TASK_COUNT)
         self.assertEqual(actual, EXPECTED_TASKS)
 
     def test_every_task_page_starts_with_empty_editor_and_hides_solution(self):
         tasks = self.load_tasks()
-        self.assertEqual(len(tasks), 25)
+        self.assertEqual(len(tasks), TASK_COUNT)
         client = self.app.test_client()
 
         for task in tasks:
@@ -127,7 +149,7 @@ class AllTasksTests(unittest.TestCase):
                 self.assertNotIn(task["solution_sql"], html)
                 self.assertNotIn(str(escape(task["solution_sql"])), html)
 
-    def test_all_five_topic_pages_render_with_five_tasks(self):
+    def test_all_topic_pages_render_with_their_tasks(self):
         client = self.app.test_client()
 
         for slug, title in EXPECTED_TOPICS:
@@ -136,11 +158,12 @@ class AllTasksTests(unittest.TestCase):
                 html = response.get_data(as_text=True)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(title, html)
-                self.assertIn("Заданий в теме: 5", html)
+                expected_count = sum(1 for task in EXPECTED_TASKS if task[1] == slug)
+                self.assertIn(f"Заданий в теме: {expected_count}", html)
 
-    def test_every_reference_solution_is_correct_and_progress_reaches_25_of_25(self):
+    def test_every_reference_solution_is_correct_and_progress_reaches_100_percent(self):
         tasks = self.load_tasks()
-        self.assertEqual(len(tasks), 25)
+        self.assertEqual(len(tasks), TASK_COUNT)
         client = self.app.test_client()
 
         for task in tasks:
@@ -159,12 +182,12 @@ class AllTasksTests(unittest.TestCase):
             stats = get_stats(client_id)
         self.assertEqual(
             stats,
-            {"total_tasks": 25, "total_solved": 25, "total_attempts": 25},
+            {"total_tasks": TASK_COUNT, "total_solved": TASK_COUNT, "total_attempts": TASK_COUNT},
         )
 
         index_html = client.get("/").get_data(as_text=True)
-        self.assertIn("Решено 25 из 25 заданий", index_html)
-        self.assertIn('max="25" value="25"', index_html)
+        self.assertIn(f"Решено {TASK_COUNT} из {TASK_COUNT} заданий", index_html)
+        self.assertIn(f'max="{TASK_COUNT}" value="{TASK_COUNT}"', index_html)
 
     def test_attempt_history_is_isolated_between_two_clients(self):
         first_client = self.app.test_client()
@@ -236,11 +259,11 @@ class AllTasksTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM topics"
             ).fetchone()[0]
 
-        self.assertEqual(len(before), 25)
+        self.assertEqual(len(before), TASK_COUNT)
         self.assertEqual([tuple(row) for row in after], [tuple(row) for row in before])
-        self.assertEqual(task_count, 25)
-        self.assertEqual(distinct_slugs, 25)
-        self.assertEqual(topic_count, 5)
+        self.assertEqual(task_count, TASK_COUNT)
+        self.assertEqual(distinct_slugs, TASK_COUNT)
+        self.assertEqual(topic_count, len(EXPECTED_TOPICS))
 
 
 if __name__ == "__main__":

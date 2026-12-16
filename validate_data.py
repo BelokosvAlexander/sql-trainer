@@ -7,8 +7,9 @@ from unittest import mock
 from app import create_app
 from app.db import SCHEMA_ORDER, TASK_TABLES, connect_chinook, get_schema_tables
 from app.extra_tasks import NEW_TASKS
+from app.more_tasks import MORE_TASKS
 from app.seed import TASKS, TOPICS
-from app.sql_runner import run_query
+from app.sql_runner import run_query, run_script
 
 
 EXPECTED_CHINOOK_SHA256 = "d6c11e2ccda2a36883af57f031f76fbd55e247f3be1710c4c8aaa72ec06a18cb"
@@ -26,8 +27,8 @@ EXPECTED_COLUMNS = {
     "top-tracks-per-genre": ["GenreId", "GenreName", "TrackId", "TrackName", "Milliseconds", "DurationRank"],
     "monthly-running-revenue": ["Month", "InvoiceCount", "Revenue", "RunningTotal"],
 }
-EXPECTED_COLUMNS.update({task["slug"]: task["expected_columns"] for task in NEW_TASKS})
-EXPECTED_ROWS = {task["slug"]: task["expected_rows"] for task in NEW_TASKS}
+EXPECTED_COLUMNS.update({task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS})
+EXPECTED_ROWS = {task["slug"]: task["expected_rows"] for task in NEW_TASKS + MORE_TASKS}
 EXPECTED_ROWS.update({
     "customers-brazil": 5,
     "longest-tracks": 15,
@@ -42,6 +43,10 @@ EXPECTED_ROWS.update({
     "top-tracks-per-genre": 73,
     "monthly-running-revenue": 60,
 })
+
+
+EXPECTED_TOPIC_COUNT = 8
+EXPECTED_TASK_COUNT = 43
 
 
 def require(condition, message):
@@ -76,8 +81,10 @@ def validate(app):
             connection.close()
 
         task_slugs = {task["slug"] for task in TASKS}
-        require(len(TOPICS) == 5, f"Ожидалось 5 тем, получено {len(TOPICS)}")
-        require(len(TASKS) == 25 and len(task_slugs) == 25, "Нужно 25 уникальных заданий.")
+        require(len(TOPICS) == EXPECTED_TOPIC_COUNT,
+                f"Ожидалось {EXPECTED_TOPIC_COUNT} тем, получено {len(TOPICS)}")
+        require(len(TASKS) == EXPECTED_TASK_COUNT and len(task_slugs) == EXPECTED_TASK_COUNT,
+                f"Нужно {EXPECTED_TASK_COUNT} уникальных заданий.")
         require(set(TASK_TABLES) == task_slugs, "TASK_TABLES не покрывает каталог заданий.")
         require(set(EXPECTED_COLUMNS) == task_slugs, "EXPECTED_COLUMNS не покрывает каталог.")
         require(set(EXPECTED_ROWS) == task_slugs, "EXPECTED_ROWS не покрывает каталог.")
@@ -87,7 +94,11 @@ def validate(app):
         print("Таблицы:", ", ".join(f"{t['name']} ({t['row_count']})" for t in tables))
 
         for task in TASKS:
-            result = run_query(task["solution"], 200)
+            if task.get("kind") == "modify":
+                result = run_script(task["solution"], task["check"], 200)
+                require(result.changed_rows is not None, task["slug"])
+            else:
+                result = run_query(task["solution"], 200)
             require(result.status == "ok", (task["slug"], result.error_message))
             require(not result.result_overflow, task["slug"])
             require(result.columns == EXPECTED_COLUMNS[task["slug"]], result.columns)
@@ -106,8 +117,12 @@ def main():
                 "TESTING": True,
                 "DATABASE": str(Path(directory) / "app.db"),
             })
-            validate(app)
-    print("Учебная база и все 25 эталонных запросов проверены; рабочая история не изменена.")
+            with app.test_request_context():
+                validate(app)
+    print(
+        f"Учебная база и все {EXPECTED_TASK_COUNT} эталонных решений проверены; "
+        "рабочая история не изменена."
+    )
 
 
 if __name__ == "__main__":

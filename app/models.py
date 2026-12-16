@@ -11,6 +11,8 @@ class QueryResult:
     row_count: int = 0
     duration_ms: int = 0
     result_overflow: bool = False
+    # Для заданий-песочниц: сколько строк изменил скрипт студента.
+    changed_rows: int | None = None
 
     @property
     def display_rows(self) -> list[tuple[Any, ...]]:

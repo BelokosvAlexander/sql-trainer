@@ -9,8 +9,9 @@ from unittest import mock
 from app import _secret_key, create_app
 from app.db import TASK_TABLES, get_app_db, get_schema_tables
 from app.extra_tasks import NEW_TASKS
+from app.more_tasks import MORE_TASKS
 from app.seed import TASKS, TOPICS, seed_database
-from app.sql_runner import run_query
+from app.sql_runner import run_query, run_script
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +39,7 @@ EXPECTED_COLUMNS = {
     "monthly-running-revenue": ["Month", "InvoiceCount", "Revenue", "RunningTotal"],
 }
 EXPECTED_COLUMNS.update(
-    {task["slug"]: task["expected_columns"] for task in NEW_TASKS}
+    {task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS}
 )
 
 EXPECTED_TASK_TABLES = {
@@ -56,7 +57,7 @@ EXPECTED_TASK_TABLES = {
     "monthly-running-revenue": ["invoices"],
 }
 EXPECTED_TASK_TABLES.update(
-    {task["slug"]: task["tables"] for task in NEW_TASKS}
+    {task["slug"]: task["tables"] for task in NEW_TASKS + MORE_TASKS}
 )
 
 
@@ -109,9 +110,9 @@ class ExpandedRegressionTests(unittest.TestCase):
             data={"sql": sql, "csrf_token": self.get_csrf_token(slug)},
         )
 
-    def test_task_tables_and_expected_columns_cover_all_25_tasks(self):
+    def test_task_tables_and_expected_columns_cover_all_tasks(self):
         task_slugs = {task["slug"] for task in TASKS}
-        self.assertEqual(len(TASKS), 25)
+        self.assertEqual(len(TASKS), 43)
         self.assertEqual(len(NEW_TASKS), 13)
         self.assertEqual(TASK_TABLES, EXPECTED_TASK_TABLES)
         self.assertEqual(set(TASK_TABLES), task_slugs)
@@ -120,7 +121,10 @@ class ExpandedRegressionTests(unittest.TestCase):
         with self.app.app_context():
             for task in TASKS:
                 with self.subTest(slug=task["slug"]):
-                    result = run_query(task["solution"])
+                    if task.get("kind") == "modify":
+                        result = run_script(task["solution"], task["check"])
+                    else:
+                        result = run_query(task["solution"])
                     self.assertEqual(result.status, "ok", result.error_message)
                     self.assertFalse(result.result_overflow)
                     self.assertEqual(
@@ -289,9 +293,9 @@ class ExpandedRegressionTests(unittest.TestCase):
             ).fetchall()
 
         self.assertEqual(actual_tasks, expected_tasks)
-        self.assertEqual(len(actual_tasks), 25)
+        self.assertEqual(len(actual_tasks), 43)
         self.assertEqual(removed[0], 0)
-        self.assertEqual(total_tasks, 26)
+        self.assertEqual(total_tasks, 44)
         self.assertEqual(
             [tuple(row) for row in topic_positions],
             [(topic[0], topic[3]) for topic in TOPICS],
@@ -352,7 +356,8 @@ class ExpandedRegressionTests(unittest.TestCase):
                 "monthly-running-revenue",
                 "customer-contact-cards",
             ),
-            ("support-agent-revenue", "above-average-years", None),
+            ("support-agent-revenue", "above-average-years", "contacts-union-all"),
+            ("insert-select-top-customers", "delete-tv-show-links", None),
         ]
         for slug, previous, following in cases:
             with self.subTest(slug=slug):

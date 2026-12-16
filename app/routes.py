@@ -16,7 +16,7 @@ from . import repositories
 from .comparison import compare_results
 from .db import get_schema_tables
 from .models import CheckResult
-from .sql_runner import run_query
+from .sql_runner import run_query, run_script
 
 
 bp = Blueprint("main", __name__)
@@ -55,6 +55,25 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None):
         db_error=db_error,
         canonical_path=url_for("main.task_detail", slug=task["slug"]),
         noindex=request.method == "POST",
+    )
+
+
+def _execute(task, sql: str, *, reference: bool = False):
+    """Выполняет SQL задания: SELECT — на чтение, скрипт — в песочнице.
+
+    Эталонный запрос не попадает в журнал SQL страницы, чтобы не раскрывать
+    решение."""
+    if task["kind"] == "modify":
+        return run_script(
+            sql,
+            task["check_sql"],
+            task["row_limit"],
+            log_label=None if reference else "chinook.db · песочница (копия в памяти)",
+        )
+    return run_query(
+        sql,
+        task["row_limit"],
+        log_label=None if reference else "chinook.db · только чтение",
     )
 
 
@@ -147,7 +166,7 @@ def attempts():
 def run_task(slug: str):
     task = _task_or_404(slug)
     sql = request.form.get("sql", "")
-    result = run_query(sql, task["row_limit"])
+    result = _execute(task, sql)
     _save_attempt_safely(
         task_id=task["id"],
         client_id=_client_id(),
@@ -167,12 +186,12 @@ def run_task(slug: str):
 def check_task(slug: str):
     task = _task_or_404(slug)
     sql = request.form.get("sql", "")
-    actual = run_query(sql, task["row_limit"])
+    actual = _execute(task, sql)
     check = None
     status = actual.status
 
     if actual.status == "ok":
-        expected = run_query(task["solution_sql"], task["row_limit"])
+        expected = _execute(task, task["solution_sql"], reference=True)
         if expected.status != "ok" or expected.result_overflow:
             status = "task_config_error"
             check = CheckResult(
