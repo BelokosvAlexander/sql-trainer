@@ -1,14 +1,35 @@
 {% extends "base.html" %}
 
-{% block title %}SQL-тренажёр — практика SQL на базе Chinook{% endblock %}
+{% block title %}SQL BOOTCAMP — практика SQL на базе Chinook{% endblock %}
 
-{% block meta_description %}Бесплатный SQL-тренажёр: практические задания по SELECT, JOIN, GROUP BY, подзапросам и изменению данных на учебной базе Chinook с проверкой решений.{% endblock %}
+{% block meta_description %}SQL BOOTCAMP — бесплатная практика SQL: задания по SELECT, JOIN, GROUP BY, подзапросам и изменению данных на учебной базе Chinook с проверкой решений.{% endblock %}
 
 {% block content %}
   <section class="hero" aria-labelledby="page-title">
-    <p class="eyebrow">Практика на реальных данных</p>
-    <h1 id="page-title">SQL-тренажёр</h1>
-    <p class="lead">Изучайте язык запросов по темам: выполняйте SQL в локальной базе Chinook, сравнивайте результат с заданием и отслеживайте прогресс.</p>
+    <div class="hero__copy">
+      <p class="eyebrow">Бесплатный интенсив по SQL</p>
+      <h1 id="page-title" class="hero__title">SQL<br><span>BOOTCAMP</span></h1>
+      <p class="lead">Интенсив по языку запросов на реальной базе музыкального магазина. Пишите SQL, получайте мгновенную проверку, набирайте опыт и не прерывайте серию.</p>
+      <div class="hero__actions">
+        {% if next_task %}
+          <a class="button button--primary button--large" href="{{ url_for('main.task_detail', slug=next_task.slug) }}">{% if stats.total_attempts %}Продолжить тренировку{% else %}Начать тренировку{% endif %} →</a>
+        {% endif %}
+        <a class="button button--ghost button--large" href="{{ url_for('main.catalog') }}">Все задания</a>
+      </div>
+    </div>
+    <div class="terminal" aria-hidden="true">
+      <div class="terminal__bar"><span></span><span></span><span></span><em>chinook.db</em></div>
+<pre class="terminal__body"><span class="t-kw">SELECT</span> g.Name <span class="t-kw">AS</span> genre,
+       <span class="t-fn">ROUND</span>(<span class="t-fn">SUM</span>(ii.UnitPrice * ii.Quantity), <span class="t-num">2</span>) <span class="t-kw">AS</span> revenue
+<span class="t-kw">FROM</span> invoice_items ii
+<span class="t-kw">JOIN</span> tracks t <span class="t-kw">ON</span> t.TrackId = ii.TrackId
+<span class="t-kw">JOIN</span> genres g <span class="t-kw">ON</span> g.GenreId = t.GenreId
+<span class="t-kw">GROUP BY</span> g.Name
+<span class="t-kw">ORDER BY</span> revenue <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">3</span>;
+
+<span class="t-ok">✓ Верно! +25 XP</span>  <span class="t-dim">3 строки · 4 мс</span><span class="cursor"></span></pre>
+    </div>
   </section>
 
   {% if not chinook_available %}
@@ -49,7 +70,22 @@
       <div class="notice notice--success"><strong>Все задания решены!</strong><p>Можно повторить темы через <a href="{{ url_for('main.catalog') }}">каталог</a>.</p></div>
     {% endif %}
 
+    {% set player = player_summary() %}
     <dl class="stats-grid">
+      {% if player %}
+        <div>
+          <dt>Уровень</dt>
+          <dd><a href="{{ url_for('main.progress') }}">{{ player.level }} · {{ player.title }}</a></dd>
+        </div>
+        <div>
+          <dt>Опыт</dt>
+          <dd>{{ player.xp }} XP</dd>
+        </div>
+        <div>
+          <dt>Серия</dt>
+          <dd>{{ player.streak.current }} дн.</dd>
+        </div>
+      {% endif %}
       <div>
         <dt>Всего заданий</dt>
         <dd>{{ stats.total_tasks }}</dd>

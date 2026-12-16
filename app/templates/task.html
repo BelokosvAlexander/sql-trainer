@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ task.title }} — SQL-тренажёр{% endblock %}
+{% block title %}{{ task.title }} — SQL BOOTCAMP{% endblock %}
 
 {% block meta_description %}Практика SQL: {{ task.prompt|striptags|truncate(140, true, '…') }}{% endblock %}
 
@@ -94,6 +94,16 @@
           </div>
           <p>{{ check.message }}</p>
         </section>
+        {% if reward %}
+          <section class="reward" aria-labelledby="reward-title" role="status">
+            <div class="reward__xp" aria-hidden="true">+{{ reward.xp }}<span>XP</span></div>
+            <div class="reward__body">
+              <h2 id="reward-title">{% if reward.level_up %}Новый уровень: {{ reward.player.level }} — {{ reward.player.title }}!{% else %}Задание засчитано: +{{ reward.xp }} XP{% endif %}</h2>
+              <p>{% if reward.first_try %}С первой проверки — бонус включён. {% endif %}Всего {{ reward.player.xp }} XP{% if reward.player.next_min_xp is not none %}, до уровня «{{ reward.player.next_title }}» осталось {{ reward.player.next_min_xp - reward.player.xp }} XP{% endif %}.</p>
+              <progress class="xp-progress" max="100" value="{{ reward.player.level_percent }}" aria-label="Прогресс уровня">{{ reward.player.level_percent }}%</progress>
+            </div>
+          </section>
+        {% endif %}
       {% endif %}
 
       {% if result is not none %}

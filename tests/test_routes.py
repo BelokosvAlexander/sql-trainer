@@ -83,7 +83,7 @@ class RouteTests(unittest.TestCase):
 
     def test_main_pages_render(self):
         pages = {
-            "/": "SQL-тренажёр",
+            "/": "SQL BOOTCAMP",
             "/topics/basics": "Основы SELECT",
             TASK_URL: "Клиенты из Бразилии",
             "/schema": "Схема базы данных",

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0c0d">
   {% set page_title = self.title()|trim %}
   {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебной базе Chinook: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
   {% set page_description = page_description_source|trim %}
@@ -15,14 +16,14 @@
     <meta property="og:url" content="{{ public_base_url ~ canonical_path|default(request.path) }}">
   {% endif %}
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="SQL-тренажёр">
+  <meta property="og:site_name" content="SQL BOOTCAMP">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:title" content="{{ page_title }}">
   <meta property="og:description" content="{{ page_description }}">
   <meta property="og:image" content="{{ public_base_url ~ url_for('static', filename='og-sql-trainer.png') }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SQL-тренажёр — практические задания на базе Chinook">
+  <meta property="og:image:alt" content="SQL BOOTCAMP — практические задания по SQL на базе Chinook">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
@@ -38,9 +39,9 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="{{ url_for('main.index') }}" aria-label="SQL-тренажёр — главная страница">
-        <span class="brand-mark" aria-hidden="true">SQL</span>
-        <span>Тренажёр запросов</span>
+      <a class="brand" href="{{ url_for('main.index') }}" aria-label="SQL BOOTCAMP — главная страница">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span class="brand-name">SQL<span class="brand-name__accent">BOOTCAMP</span></span>
       </a>
       <nav class="main-nav" aria-label="Основная навигация">
         <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Темы</a>
@@ -51,6 +52,16 @@
           <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Админка</a>
         {% endif %}
       </nav>
+      {% set player = player_summary() %}
+      {% if player %}
+        <a class="player-chip" href="{{ url_for('main.progress') }}"{% if request.endpoint == 'main.progress' %} aria-current="page"{% endif %} aria-label="Уровень {{ player.level }}, {{ player.xp }} XP, серия {{ player.streak.current }} дн. Открыть прогресс">
+          <span class="player-chip__level">LVL {{ player.level }}</span>
+          <span class="player-chip__xp">{{ player.xp }} XP</span>
+          <span class="player-chip__streak{% if player.streak.today_done %} is-lit{% endif %}" title="Серия дней">
+            <svg class="flame" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.5 2.4 3.8 4 3.8 8.1A3.8 3.8 0 0 1 8 13 3.8 3.8 0 0 1 4.2 9.1C4.2 7.4 5 6.3 6 5.4c0 1.4.6 2.3 1.4 2.6C7.3 5.7 7.6 3 8 1z"/></svg>{{ player.streak.current }}
+          </span>
+        </a>
+      {% endif %}
       <div class="user-menu">
         {% if current_user %}
           <a class="user-menu__name" href="{{ url_for('auth.account') }}"{% if request.endpoint == 'auth.account' %} aria-current="page"{% endif %}>{{ current_user.display_name }}</a>
@@ -118,8 +129,12 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>Онлайн-среда для практики SQL на учебной базе Chinook.</p>
-      <a href="{{ url_for('main.schema') }}">Открыть справочник схемы</a>
+      <p class="footer-brand"><span class="brand-mark" aria-hidden="true">&gt;_</span> SQL BOOTCAMP <span class="muted">· практика SQL на учебной базе Chinook · бесплатно</span></p>
+      <nav class="footer-nav" aria-label="Ссылки в подвале">
+        <a href="{{ url_for('main.catalog') }}">Все задания</a>
+        <a href="{{ url_for('main.schema') }}">Схема базы</a>
+        <a href="{{ url_for('main.progress') }}">Мой прогресс</a>
+      </nav>
     </div>
   </footer>
 </body>

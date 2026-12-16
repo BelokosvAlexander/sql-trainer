@@ -168,7 +168,24 @@ def create_app(test_config=None) -> Flask:
     def template_helpers():
         from flask import g
 
+        def player_summary():
+            """Уровень и серия для шапки: считаются один раз за запрос."""
+            if "player_summary" not in g:
+                from .gamification import get_player, get_streak
+
+                client_id = session.get("client_id")
+                try:
+                    g.player_summary = (
+                        {**get_player(client_id), "streak": get_streak(client_id)}
+                        if client_id else None
+                    )
+                except sqlite3.Error:
+                    app.logger.exception("Не удалось посчитать опыт игрока")
+                    g.player_summary = None
+            return g.player_summary
+
         return {
+            "player_summary": player_summary,
             "current_user": g.get("user"),
             "sql_log": lambda: g.get("sql_log", []),
             "sql_log_truncated": lambda: g.get("sql_log_truncated", False),

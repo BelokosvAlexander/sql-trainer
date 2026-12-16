@@ -128,6 +128,13 @@ CREATE TABLE IF NOT EXISTS solved_tasks (
 );
 
 -- Журнал изменений каталога и учётных записей. Заполняется триггерами.
+-- Уровни игрока: порог опыта и звание. Заполняется из app/gamification.py.
+CREATE TABLE IF NOT EXISTS levels (
+    level   INTEGER PRIMARY KEY CHECK (level >= 1),
+    title   TEXT    NOT NULL UNIQUE CHECK (length(title) BETWEEN 2 AND 40),
+    min_xp  INTEGER NOT NULL UNIQUE CHECK (min_xp >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id         INTEGER PRIMARY KEY,
     table_name TEXT NOT NULL,
@@ -189,6 +196,20 @@ JOIN topics AS p ON p.id = t.topic_id
 LEFT JOIN attempts AS a ON a.task_id = t.id
 WHERE t.is_active = 1
 GROUP BY t.id;
+
+-- Опыт за решённые задания: 10 XP за каждую единицу сложности
+-- и бонус 5 XP за решение с первой проверки.
+DROP VIEW IF EXISTS v_client_xp;
+CREATE VIEW v_client_xp AS
+SELECT
+    s.client_id,
+    COUNT(*) AS solved_count,
+    SUM(CASE WHEN s.attempts_to_solve = 1 THEN 1 ELSE 0 END) AS first_try_count,
+    SUM(t.difficulty * 10
+        + CASE WHEN s.attempts_to_solve = 1 THEN 5 ELSE 0 END) AS xp
+FROM solved_tasks AS s
+JOIN tasks AS t ON t.id = s.task_id
+GROUP BY s.client_id;
 
 DROP VIEW IF EXISTS v_user_progress;
 CREATE VIEW v_user_progress AS

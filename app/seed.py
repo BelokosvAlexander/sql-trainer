@@ -403,6 +403,13 @@ DIFFICULTY_BY_TOPIC = {
 
 
 def seed_database(connection) -> None:
+    from .gamification import sync_levels
+
+    sync_levels(connection)
+    _seed_catalog(connection)
+
+
+def _seed_catalog(connection) -> None:
     """Синхронизирует встроенный каталог (source = 'seed') с кодом.
 
     Темы и задания, созданные или изменённые через админ-панель,

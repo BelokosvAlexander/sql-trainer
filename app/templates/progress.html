@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Мой прогресс — SQL BOOTCAMP{% endblock %}
+{% block meta_description %}Уровень, опыт и серия дней в SQL BOOTCAMP.{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <p class="eyebrow">Личный зачёт</p>
+    <h1>Мой прогресс</h1>
+    <p class="lead">Опыт начисляется за каждое впервые решённое задание. Серия растёт, если решать хотя бы одно задание в день.{% if not current_user %} Прогресс сохраняется в этом браузере — <a href="{{ url_for('auth.register') }}">зарегистрируйтесь</a>, чтобы не потерять его.{% endif %}</p>
+  </header>
+
+  <section class="player-card" aria-labelledby="player-level-title">
+    <div class="player-card__badge" aria-hidden="true">
+      <span class="player-card__lvl">LVL</span>
+      <span class="player-card__num">{{ player.level }}</span>
+    </div>
+    <div class="player-card__main">
+      <p class="eyebrow">Текущее звание</p>
+      <h2 id="player-level-title">{{ player.title }}</h2>
+      <progress class="xp-progress xp-progress--large" max="100" value="{{ player.level_percent }}" aria-label="Прогресс до следующего уровня">{{ player.level_percent }}%</progress>
+      <p class="player-card__caption">
+        <strong>{{ player.xp }} XP</strong>
+        {% if player.next_min_xp is not none %}
+          · до уровня {{ player.next_level }} «{{ player.next_title }}» — {{ player.next_min_xp - player.xp }} XP
+        {% else %}
+          · максимальный уровень достигнут
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  <div class="progress-columns">
+    <section class="panel streak-panel" aria-labelledby="streak-title">
+      <p class="eyebrow">Серия дней</p>
+      <h2 id="streak-title" class="streak-panel__value">
+        <svg class="flame flame--large{% if streak.today_done %} is-lit{% endif %}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.5 2.4 3.8 4 3.8 8.1A3.8 3.8 0 0 1 8 13 3.8 3.8 0 0 1 4.2 9.1C4.2 7.4 5 6.3 6 5.4c0 1.4.6 2.3 1.4 2.6C7.3 5.7 7.6 3 8 1z"/></svg>
+        {{ streak.current }} <span>{{ 'день' if streak.current % 10 == 1 and streak.current % 100 != 11 else ('дня' if streak.current % 10 in [2, 3, 4] and streak.current % 100 not in [12, 13, 14] else 'дней') }}</span>
+      </h2>
+      <p class="muted">
+        {% if streak.today_done %}Сегодня задание уже решено — серия продлена.
+        {% elif streak.current %}Решите задание сегодня, чтобы не прервать серию.
+        {% else %}Решите любое задание, чтобы начать серию.{% endif %}
+        Рекорд: {{ streak.best }}.
+      </p>
+      <ol class="week-strip" aria-label="Активность на этой неделе">
+        {% for day in streak.week %}
+          <li class="week-strip__day{% if day.active %} is-active{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.future %} is-future{% endif %}">
+            <span class="week-strip__dot" aria-hidden="true"></span>
+            <span class="week-strip__label">{{ day.label }}</span>
+            <span class="visually-hidden">{{ day.day }}: {{ 'есть решение' if day.active else 'нет решений' }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-rules-title">
+      <p class="eyebrow">Как начисляется опыт</p>
+      <h2 id="xp-rules-title">Правила</h2>
+      <ul class="xp-rules">
+        <li><span class="xp-pill">+{{ xp_rules.per_difficulty }}</span> начальная сложность</li>
+        <li><span class="xp-pill">+{{ xp_rules.per_difficulty * 2 }}</span> средняя сложность</li>
+        <li><span class="xp-pill">+{{ xp_rules.per_difficulty * 3 }}</span> высокая сложность</li>
+        <li><span class="xp-pill xp-pill--bonus">+{{ xp_rules.first_try }}</span> бонус за решение с первой проверки</li>
+      </ul>
+      <dl class="stats-grid stats-grid--compact">
+        <div><dt>Решено</dt><dd>{{ stats.total_solved }} / {{ stats.total_tasks }}</dd></div>
+        <div><dt>Попыток</dt><dd>{{ stats.total_attempts }}</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="levels-title">
+    <p class="eyebrow">Путь бойца</p>
+    <h2 id="levels-title">Уровни</h2>
+    <ol class="level-ladder">
+      {% for level in levels %}
+        <li class="level-ladder__item{% if level.level < player.level %} is-done{% elif level.level == player.level %} is-current{% endif %}">
+          <span class="level-ladder__num">{{ level.level }}</span>
+          <span class="level-ladder__title">{{ level.title }}</span>
+          <span class="level-ladder__xp">{{ level.min_xp }} XP</span>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  {% if recent %}
+    <section class="panel" aria-labelledby="recent-title">
+      <p class="eyebrow">Журнал побед</p>
+      <h2 id="recent-title">Последние решения</h2>
+      <ul class="plain-list recent-list">
+        {% for item in recent %}
+          <li>
+            <span class="xp-pill">+{{ item.difficulty * xp_rules.per_difficulty + (xp_rules.first_try if item.attempts_to_solve == 1 else 0) }}</span>
+            {% if item.is_active %}<a href="{{ url_for('main.task_detail', slug=item.slug) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+            <span class="muted">· {{ item.solved_at[:10] }}{% if item.attempts_to_solve == 1 %} · с первой проверки{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

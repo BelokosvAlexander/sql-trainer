@@ -12,7 +12,7 @@ from flask import (
     url_for,
 )
 
-from . import repositories
+from . import gamification, repositories
 from .comparison import compare_results
 from .db import get_schema_tables
 from .models import CheckResult
@@ -35,7 +35,7 @@ def _task_or_404(slug: str):
     return task
 
 
-def _render_task(task, *, submitted_sql: str, result=None, check=None):
+def _render_task(task, *, submitted_sql: str, result=None, check=None, reward=None):
     try:
         tables = get_schema_tables(task["slug"])
         db_error = None
@@ -51,6 +51,7 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None):
         submitted_sql=submitted_sql,
         result=result,
         check=check,
+        reward=reward,
         tags=repositories.get_task_tags(task["id"]),
         solution_info=repositories.get_solution_info(task["id"], client_id),
         my_attempts=repositories.get_task_attempts(task["id"], client_id),
@@ -126,6 +127,25 @@ def index():
         topics=repositories.get_topics(_client_id()),
         stats=stats,
         next_task=repositories.get_next_unsolved(_client_id()),
+    )
+
+
+@bp.get("/progress")
+def progress():
+    client_id = _client_id()
+    player = gamification.get_player(client_id)
+    return render_template(
+        "progress.html",
+        player=player,
+        streak=gamification.get_streak(client_id),
+        levels=gamification.get_levels(),
+        stats=repositories.get_stats(client_id),
+        recent=repositories.get_recently_solved(client_id),
+        xp_rules={
+            "per_difficulty": gamification.XP_PER_DIFFICULTY,
+            "first_try": gamification.FIRST_TRY_BONUS,
+        },
+        noindex=True,
     )
 
 
@@ -226,6 +246,9 @@ def check_task(slug: str):
     actual = _execute(task, sql)
     check = None
     status = actual.status
+    client_id = _client_id()
+    was_solved = repositories.get_solution_info(task["id"], client_id) is not None
+    level_before = gamification.get_player(client_id)["level"]
 
     if actual.status == "ok":
         expected = _execute(task, task["solution_sql"], reference=True)
@@ -258,4 +281,15 @@ def check_task(slug: str):
         error_message=actual.error_message or (None if check.is_correct else check.message),
         duration_ms=actual.duration_ms,
     )
-    return _render_task(task, submitted_sql=sql, result=actual, check=check)
+    reward = None
+    if check.is_correct and not was_solved:
+        info = repositories.get_solution_info(task["id"], client_id)
+        if info is not None:
+            player = gamification.get_player(client_id)
+            reward = {
+                "xp": gamification.task_xp(task["difficulty"], info["attempts_to_solve"]),
+                "first_try": info["attempts_to_solve"] == 1,
+                "player": player,
+                "level_up": player["level"] > level_before,
+            }
+    return _render_task(task, submitted_sql=sql, result=actual, check=check, reward=reward)

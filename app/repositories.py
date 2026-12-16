@@ -308,7 +308,7 @@ def get_own_attempt_sql(attempt_id: int, task_id: int, client_id: str):
 def get_recently_solved(client_id: str, limit: int = 10) -> list:
     return get_app_db().execute(
         """
-        SELECT t.slug, t.title, t.is_active, s.attempts_to_solve, s.solved_at
+        SELECT t.slug, t.title, t.is_active, t.difficulty, s.attempts_to_solve, s.solved_at
         FROM solved_tasks AS s
         JOIN tasks AS t ON t.id = s.task_id
         WHERE s.client_id = ?
