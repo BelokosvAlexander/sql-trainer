@@ -121,6 +121,9 @@ def register():
             else:
                 _start_session(user_id, session["client_id"])
                 flash("Учётная запись создана. История этого браузера сохранена в ней.", "success")
+                created = accounts.get_user(user_id)
+                if created is not None and created["role"] == "admin":
+                    flash("Вам выданы права администратора: раздел «Админка» в меню.", "success")
                 return redirect(url_for("main.index"))
     return render_template(
         "auth/register.html", form=form, errors=errors, noindex=True

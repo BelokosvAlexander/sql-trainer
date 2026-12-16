@@ -71,8 +71,12 @@ class AppTestCase(unittest.TestCase):
                 "SECRET_KEY": SECRET,
                 "DATABASE": str(self.database_path),
                 "CHINOOK_DATABASE": str(CHINOOK_DATABASE),
+                "FIRST_USER_ADMIN": False,
+                **self.extra_config,
             }
         )
+
+    extra_config = {}
 
     def csrf(self, client=None):
         client = client or self.client
@@ -240,6 +244,44 @@ class AccountTests(AppTestCase):
         response = self.client.get("/account")
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers["Location"])
+
+
+class AdminBootstrapTests(AppTestCase):
+    extra_config = {"FIRST_USER_ADMIN": True, "ADMIN_EMAILS": frozenset({"boss@example.com"})}
+
+    def test_first_user_becomes_admin_next_ones_are_students(self):
+        first = self.register(email="first@example.com")
+        self.assertEqual(first.status_code, 302)
+        self.assertIn("права администратора", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+        other = self.app.test_client()
+        self.register(email="second@example.com", client=other)
+        roles = dict(self.query("SELECT email, role FROM users"))
+        self.assertEqual(roles, {"first@example.com": "admin", "second@example.com": "student"})
+        self.assertEqual(other.get("/admin/").status_code, 403)
+
+    def test_admin_emails_get_role_on_registration_and_login(self):
+        self.register(email="first@example.com")
+        self.logout()
+        self.register(email="Boss@Example.com")
+        self.assertEqual(self.query(
+            "SELECT role FROM users WHERE email = 'boss@example.com'")[0][0], "admin")
+
+        late = self.app.test_client()
+        self.register(email="late@example.com", client=late)
+        self.assertEqual(self.query(
+            "SELECT role FROM users WHERE email = 'late@example.com'")[0][0], "student")
+        self.app.config["ADMIN_EMAILS"] = frozenset({"late@example.com"})
+        self.logout(client=late)
+        self.login(email="late@example.com", client=late)
+        self.assertEqual(self.query(
+            "SELECT role FROM users WHERE email = 'late@example.com'")[0][0], "admin")
+
+    def test_bootstrap_can_be_disabled(self):
+        self.app.config["FIRST_USER_ADMIN"] = False
+        self.register(email="first@example.com")
+        self.assertEqual(self.query("SELECT role FROM users")[0][0], "student")
 
 
 class AccessTests(AppTestCase):

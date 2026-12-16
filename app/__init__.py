@@ -102,6 +102,12 @@ def create_app(test_config=None) -> Flask:
         FORCE_HTTPS=_environment_flag("FORCE_HTTPS", production),
         TRUST_PROXY_HEADERS=_environment_flag("TRUST_PROXY_HEADERS", False),
         TRUSTED_HOSTS=_trusted_hosts(),
+        ADMIN_EMAILS=frozenset(
+            item.strip().lower()
+            for item in os.environ.get("ADMIN_EMAILS", "").split(",")
+            if item.strip()
+        ),
+        FIRST_USER_ADMIN=_environment_flag("FIRST_USER_ADMIN", True),
         PUBLIC_BASE_URL=os.environ.get(
             "PUBLIC_BASE_URL", "https://belalevale.pythonanywhere.com"
         ).rstrip("/"),

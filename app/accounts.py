@@ -3,6 +3,8 @@
 import secrets
 import sqlite3
 
+from flask import current_app
+
 from .db import get_app_db, transaction
 
 
@@ -50,6 +52,11 @@ def find_group_by_code(code: str):
     ).fetchone()
 
 
+def is_listed_admin(email: str) -> bool:
+    """Почта перечислена в переменной окружения ADMIN_EMAILS."""
+    return email.strip().lower() in current_app.config.get("ADMIN_EMAILS", frozenset())
+
+
 def create_user(
     *,
     email: str,
@@ -72,15 +79,30 @@ def create_user(
             if group is None:
                 raise AccountError("Группа с таким кодом не найдена.")
             group_id = group["id"]
+        # Роль выбирается в самом INSERT: администратором становится почта
+        # из ADMIN_EMAILS, а также первый пользователь, если администратора
+        # в системе ещё нет. BEGIN IMMEDIATE исключает гонку двух регистраций.
         try:
             cursor = connection.execute(
                 """
                 INSERT INTO users (email, display_name, password_hash,
                                    role, group_id, client_id, last_login_at)
-                VALUES (?, ?, ?, 'student', ?, ?,
-                        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                VALUES (?, ?, ?,
+                        CASE
+                            WHEN ? THEN 'admin'
+                            WHEN ? AND NOT EXISTS (
+                                SELECT 1 FROM users WHERE role = 'admin'
+                            ) THEN 'admin'
+                            ELSE 'student'
+                        END,
+                        ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                 """,
-                (email, display_name, password_hash, group_id, client_id),
+                (
+                    email, display_name, password_hash,
+                    int(is_listed_admin(email)),
+                    int(bool(current_app.config.get("FIRST_USER_ADMIN", True))),
+                    group_id, client_id,
+                ),
             )
         except sqlite3.IntegrityError as error:
             if "users.email" in str(error):
@@ -122,6 +144,18 @@ def sign_in(user_id: int, user_client_id: str, anonymous_client_id: str) -> None
             "WHERE id = ?",
             (user_id,),
         )
+        # Почта, добавленная в ADMIN_EMAILS уже после регистрации,
+        # получает права при следующем входе.
+        connection.execute(
+            "UPDATE users SET role = 'admin' "
+            "WHERE id = ? AND role <> 'admin' AND ? = 1",
+            (user_id, int(is_listed_admin(email_of(connection, user_id)))),
+        )
+
+
+def email_of(connection, user_id: int) -> str:
+    row = connection.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row["email"] if row else ""
 
 
 def join_group(user_id: int, join_code: str) -> str:
