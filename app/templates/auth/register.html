@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_errors %}
+{% block title %}Регистрация — SQL-тренажёр{% endblock %}
+{% block content %}
+  <div class="auth-layout">
+    <section class="panel auth-card" aria-labelledby="register-title">
+      <p class="eyebrow">Учётная запись</p>
+      <h1 id="register-title">Регистрация</h1>
+      <p class="muted">Учётная запись сохраняет прогресс на любом устройстве. Уже выполненные в этом браузере попытки перейдут в неё автоматически.</p>
+      {{ form_errors(errors) }}
+      <form method="post" action="{{ url_for('auth.register') }}" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field-label" for="display_name">Имя и фамилия</label>
+        <input class="text-input" id="display_name" name="display_name" required minlength="2" maxlength="60" autocomplete="name" value="{{ form.display_name }}">
+        <label class="field-label" for="email">Электронная почта</label>
+        <input class="text-input" id="email" name="email" type="email" required maxlength="254" autocomplete="email" value="{{ form.email }}">
+        <label class="field-label" for="password">Пароль</label>
+        <input class="text-input" id="password" name="password" type="password" required minlength="8" autocomplete="new-password" aria-describedby="password-help">
+        <p id="password-help" class="field-help">Не меньше 8 символов. Пароль хранится только в виде хеша.</p>
+        <label class="field-label" for="password_confirm">Повторите пароль</label>
+        <input class="text-input" id="password_confirm" name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
+        <label class="field-label" for="join_code">Код группы <span class="muted">(необязательно)</span></label>
+        <input class="text-input text-input--code" id="join_code" name="join_code" maxlength="8" autocomplete="off" value="{{ form.join_code }}" aria-describedby="code-help">
+        <p id="code-help" class="field-help">Код выдаёт преподаватель. Вступить в группу можно и позже в личном кабинете.</p>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">Создать учётную запись</button>
+        </div>
+      </form>
+      <p class="muted">Уже зарегистрированы? <a href="{{ url_for('auth.login') }}">Войдите</a>.</p>
+    </section>
+  </div>
+{% endblock %}

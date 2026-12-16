@@ -3,7 +3,7 @@ import time
 
 from flask import current_app
 
-from .db import connect_chinook, log_sql
+from .db import connect_app_readonly, connect_chinook, log_sql
 from .models import QueryResult
 
 
@@ -86,6 +86,12 @@ def _sqlite_error_result(error: sqlite3.Error, started: float) -> QueryResult:
         return QueryResult(
             status="timeout",
             error_message="Время выполнения запроса истекло.",
+            duration_ms=_elapsed(started),
+        )
+    if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL or message == "database or disk is full":
+        return QueryResult(
+            status="limit_exceeded",
+            error_message="Скрипт создаёт слишком много данных: размер песочницы ограничен 32 МБ.",
             duration_ms=_elapsed(started),
         )
     if message in {"not authorized", "authorization denied"}:
@@ -265,6 +271,7 @@ def run_query(
     row_limit: int | None = None,
     *,
     log_label: str | None = None,
+    connect=None,
 ) -> QueryResult:
     started = time.perf_counter()
     limit = min(
@@ -283,7 +290,7 @@ def run_query(
 
     connection = None
     try:
-        connection = connect_chinook()
+        connection = (connect or connect_chinook)()
         if hasattr(connection, "setlimit"):
             connection.setlimit(
                 sqlite3.SQLITE_LIMIT_LENGTH,
@@ -389,3 +396,13 @@ def run_query(
     finally:
         if connection is not None:
             connection.close()
+
+
+def run_app_query(sql: str) -> QueryResult:
+    """SQL-консоль администратора: только чтение служебной базы app.db."""
+    return run_query(
+        sql,
+        current_app.config["SQL_ROW_LIMIT"],
+        log_label="app.db · консоль, только чтение",
+        connect=connect_app_readonly,
+    )

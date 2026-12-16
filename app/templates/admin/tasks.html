@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav, difficulty_label %}
+{% block title %}Задания — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.tasks') }}
+  <header class="page-header page-header--row">
+    <div>
+      <p class="eyebrow">Каталог</p>
+      <h1>Задания</h1>
+      <p class="muted">Встроенные задания обновляются из кода при запуске. После правки через панель они становятся «своими» и больше не перезаписываются.</p>
+    </div>
+    <a class="button button--primary" href="{{ url_for('admin.task_new') }}">Новое задание</a>
+  </header>
+  <div class="result-scroll" role="region" aria-label="Список заданий" tabindex="0">
+    <table class="result-table admin-table">
+      <thead>
+        <tr><th scope="col">Задание</th><th scope="col">Тема</th><th scope="col">Тип</th><th scope="col">Сложность</th><th scope="col">Попытки</th><th scope="col">Решили</th><th scope="col">Действия</th></tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+          <tr{% if not task.is_active %} class="is-archived"{% endif %}>
+            <td>
+              <a href="{{ url_for('admin.task_edit', task_id=task.id) }}">{{ task.title }}</a>
+              <div class="muted small"><code>{{ task.slug }}</code>{% if task.source == 'custom' %} · своё{% endif %}{% if not task.is_active %} · в архиве{% endif %}</div>
+            </td>
+            <td>{{ task.topic_title }}</td>
+            <td>{{ 'Песочница' if task.kind == 'modify' else 'SELECT' }}</td>
+            <td>{{ difficulty_label(task.difficulty) }}</td>
+            <td>{{ task.attempt_count }}</td>
+            <td>{{ task.solver_count }}</td>
+            <td class="table-actions">
+              {% if task.is_active %}<a href="{{ url_for('main.task_detail', slug=task.slug) }}">Открыть</a>{% endif %}
+              <form method="post" action="{{ url_for('admin.task_toggle', task_id=task.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="link-button">{{ 'В архив' if task.is_active else 'Восстановить' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.task_delete', task_id=task.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="link-button link-button--danger">Удалить</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Удалить можно только задание без попыток: это проверяет триггер <code>trg_tasks_protect_delete</code>. Задания с историей переносятся в архив.</p>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}{{ group.name }} — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.groups') }}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol><li><a href="{{ url_for('admin.groups') }}">Группы</a></li><li aria-current="page">{{ group.name }}</li></ol>
+  </nav>
+  <header class="page-header page-header--row">
+    <div>
+      <p class="eyebrow">Учебная группа</p>
+      <h1>{{ group.name }}</h1>
+      <p class="muted">Ссылка для регистрации: <code>{{ url_for('auth.register', code=group.join_code, _external=True) }}</code></p>
+    </div>
+    <div class="join-code join-code--large" aria-label="Код группы">{{ group.join_code }}</div>
+  </header>
+  {% if members %}
+    <div class="result-scroll" role="region" aria-label="Участники группы" tabindex="0">
+      <table class="result-table admin-table">
+        <thead><tr><th scope="col">Студент</th><th scope="col">Прогресс</th><th scope="col">Решено</th><th scope="col">Попыток</th><th scope="col">Последняя активность</th></tr></thead>
+        <tbody>
+          {% for member in members %}
+            <tr>
+              <td>{{ member.display_name }}<div class="muted small">{{ member.email }}</div></td>
+              <td><progress max="{{ total_tasks }}" value="{{ member.solved_count }}">{{ member.solved_count }}</progress></td>
+              <td>{{ member.solved_count }} / {{ total_tasks }}</td>
+              <td>{{ member.attempt_count }}</td>
+              <td>{{ (member.last_activity_at or '—')[:16]|replace('T', ' ') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><h2>В группе пока никого нет</h2><p>Раздайте студентам код <strong>{{ group.join_code }}</strong>.</p></div>
+  {% endif %}
+  <p><a class="text-link" href="{{ url_for('reports.reports', group=group.id) }}">Отчёты по этой группе →</a></p>
+{% endblock %}

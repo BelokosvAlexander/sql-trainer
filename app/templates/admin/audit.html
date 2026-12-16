@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Журнал изменений — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.audit') }}
+  <header class="page-header">
+    <p class="eyebrow">Аудит</p>
+    <h1>Журнал изменений</h1>
+    <p class="muted">Записи создают триггеры служебной базы при изменении заданий и учётных записей. Код приложения в эту таблицу не пишет.</p>
+  </header>
+  {% if entries %}
+    <div class="result-scroll" role="region" aria-label="Журнал изменений" tabindex="0">
+      <table class="result-table admin-table">
+        <thead><tr><th scope="col">Время (UTC)</th><th scope="col">Таблица</th><th scope="col">Действие</th><th scope="col">Запись</th><th scope="col">Описание</th></tr></thead>
+        <tbody>
+          {% for entry in entries %}
+            <tr><td>{{ entry.created_at[:19]|replace('T', ' ') }}</td><td><code>{{ entry.table_name }}</code></td><td>{{ entry.action }}</td><td>{{ entry.record_id }}</td><td>{{ entry.details }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><h2>Журнал пуст</h2></div>
+  {% endif %}
+{% endblock %}

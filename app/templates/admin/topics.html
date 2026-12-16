@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Темы — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.topics') }}
+  <header class="page-header">
+    <p class="eyebrow">Каталог</p>
+    <h1>Темы</h1>
+  </header>
+  <div class="two-columns">
+    <div class="result-scroll" role="region" aria-label="Список тем" tabindex="0">
+      <table class="result-table admin-table">
+        <thead><tr><th scope="col">№</th><th scope="col">Тема</th><th scope="col">Заданий</th><th scope="col">Источник</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {% for topic in topics %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td><a href="{{ url_for('main.topic', slug=topic.slug) }}">{{ topic.title }}</a><div class="muted small"><code>{{ topic.slug }}</code></div></td>
+              <td>{{ topic.active_count or 0 }}{% if topic.task_count != topic.active_count %} <span class="muted">(+{{ topic.task_count - (topic.active_count or 0) }} в архиве)</span>{% endif %}</td>
+              <td>{{ 'своя' if topic.source == 'custom' else 'встроенная' }}</td>
+              <td><a href="{{ url_for('admin.task_new', topic_id=topic.id) }}">+ задание</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <section class="panel" aria-labelledby="new-topic-title">
+      <h2 id="new-topic-title">Новая тема</h2>
+      <form method="post" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field-label" for="title">Название</label>
+        <input class="text-input" id="title" name="title" required minlength="3" maxlength="80">
+        <label class="field-label" for="slug">Адрес (slug)</label>
+        <input class="text-input" id="slug" name="slug" required maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="window-functions">
+        <label class="field-label" for="description">Описание</label>
+        <textarea class="text-input" id="description" name="description" rows="3" maxlength="160"></textarea>
+        <div class="form-actions"><button class="button button--primary" type="submit">Создать тему</button></div>
+      </form>
+    </section>
+  </div>
+{% endblock %}

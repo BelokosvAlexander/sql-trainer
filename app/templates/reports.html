@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import data_table, sql_details, admin_nav %}
+{% block title %}Отчёты — SQL-тренажёр{% endblock %}
+{% block content %}
+  {{ admin_nav('reports.reports') }}
+  <header class="page-header">
+    <p class="eyebrow">Аналитика</p>
+    <h1>Отчёты</h1>
+    <p class="lead">{{ results|length }} аналитических запросов к служебной базе: агрегаты, GROUP BY и HAVING, подзапросы, NOT EXISTS, представления и оконная функция RANK. Под каждой таблицей можно раскрыть текст запроса.</p>
+  </header>
+
+  <form class="panel filters filters--inline" method="get" action="{{ url_for('reports.reports') }}">
+    <label class="field-label" for="group">Группа</label>
+    <select class="text-input" id="group" name="group">
+      <option value="">Все пользователи</option>
+      {% for group in groups %}<option value="{{ group.id }}"{% if group_id == group.id %} selected{% endif %}>{{ group.name }} ({{ group.member_count }})</option>{% endfor %}
+    </select>
+    <button class="button button--primary" type="submit">Применить</button>
+  </form>
+
+  <nav class="report-toc" aria-label="Список отчётов">
+    {% for report in results %}<a href="#report-{{ report.slug }}">{{ loop.index }}. {{ report.title }}</a>{% endfor %}
+  </nav>
+
+  {% for report in results %}
+    <section class="panel report" id="report-{{ report.slug }}" aria-labelledby="report-title-{{ report.slug }}">
+      <div class="section-heading section-heading--compact">
+        <div>
+          <p class="eyebrow">Отчёт {{ loop.index }}</p>
+          <h2 id="report-title-{{ report.slug }}">{{ report.title }}</h2>
+        </div>
+        <span class="muted">{{ report.rows|length }} строк</span>
+      </div>
+      <p class="muted">{{ report.description }}</p>
+      {{ data_table(report.columns, report.rows, caption=report.title, empty='Пока нет данных для этого отчёта.') }}
+      {{ sql_details(report.sql) }}
+    </section>
+  {% endfor %}
+{% endblock %}

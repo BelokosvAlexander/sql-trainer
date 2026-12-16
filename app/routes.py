@@ -43,6 +43,7 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None):
         tables = []
         current_app.logger.exception("Не удалось прочитать схему Chinook")
         db_error = "Проверьте файл data/chinook.db и повторите попытку."
+    client_id = _client_id()
     return render_template(
         "task.html",
         task=task,
@@ -50,6 +51,9 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None):
         submitted_sql=submitted_sql,
         result=result,
         check=check,
+        tags=repositories.get_task_tags(task["id"]),
+        solution_info=repositories.get_solution_info(task["id"], client_id),
+        my_attempts=repositories.get_task_attempts(task["id"], client_id),
         neighbours=repositories.get_task_neighbours(task["id"]),
         submitted=request.method == "POST",
         db_error=db_error,
@@ -105,7 +109,7 @@ def robots():
 @bp.get("/sitemap.xml")
 def sitemap():
     slugs = repositories.get_sitemap_slugs()
-    paths = [url_for("main.index"), url_for("main.schema")]
+    paths = [url_for("main.index"), url_for("main.catalog"), url_for("main.schema")]
     paths.extend(url_for("main.topic", slug=slug) for slug in slugs["topics"])
     paths.extend(url_for("main.task_detail", slug=slug) for slug in slugs["tasks"])
     return Response(
@@ -121,6 +125,33 @@ def index():
         "index.html",
         topics=repositories.get_topics(_client_id()),
         stats=stats,
+        next_task=repositories.get_next_unsolved(_client_id()),
+    )
+
+
+@bp.get("/catalog")
+def catalog():
+    filters = {
+        "query": request.args.get("q", "").strip()[:100],
+        "topic": request.args.get("topic", "").strip(),
+        "tag": request.args.get("tag", "").strip(),
+        "difficulty": request.args.get("difficulty", type=int),
+        "kind": request.args.get("kind", "").strip(),
+        "status": request.args.get("status", "all"),
+    }
+    if filters["status"] not in repositories.CATALOG_STATUSES:
+        filters["status"] = "all"
+    is_filtered = any(
+        value for key, value in filters.items() if key != "status"
+    ) or filters["status"] != "all"
+    return render_template(
+        "catalog.html",
+        tasks=repositories.search_tasks(_client_id(), **filters),
+        filters=filters,
+        topics=repositories.get_topics(_client_id()),
+        tags=repositories.get_tags_with_counts(),
+        noindex=is_filtered,
+        canonical_path=url_for("main.catalog"),
     )
 
 
@@ -138,7 +169,13 @@ def topic(slug: str):
 @bp.get("/tasks/<slug>")
 def task_detail(slug: str):
     task = _task_or_404(slug)
-    return _render_task(task, submitted_sql="")
+    attempt_id = request.args.get("attempt", type=int)
+    submitted_sql = ""
+    if attempt_id is not None:
+        submitted_sql = repositories.get_own_attempt_sql(
+            attempt_id, task["id"], _client_id()
+        ) or ""
+    return _render_task(task, submitted_sql=submitted_sql)
 
 
 @bp.get("/schema")

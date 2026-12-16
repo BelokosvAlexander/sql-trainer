@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Панель преподавателя — SQL-тренажёр{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.dashboard') }}
+  <header class="page-header">
+    <p class="eyebrow">Панель преподавателя</p>
+    <h1>Обзор</h1>
+    <p class="lead">Управление каталогом заданий, учебными группами и аналитикой. Все действия выполняются SQL-командами к служебной базе; изменения фиксируют триггеры в журнале.</p>
+  </header>
+  <dl class="stats-grid stats-grid--wide">
+    <div><dt>Темы</dt><dd>{{ counts.topics }}</dd></div>
+    <div><dt>Активные задания</dt><dd>{{ counts.active_tasks }}</dd></div>
+    <div><dt>В архиве</dt><dd>{{ counts.archived_tasks }}</dd></div>
+    <div><dt>Свои задания</dt><dd>{{ counts.custom_tasks }}</dd></div>
+    <div><dt>Пользователи</dt><dd>{{ counts.users }}</dd></div>
+    <div><dt>Группы</dt><dd>{{ counts.groups }}</dd></div>
+    <div><dt>Попытки</dt><dd>{{ counts.attempts }}</dd></div>
+    <div><dt>Решения</dt><dd>{{ counts.solutions }}</dd></div>
+  </dl>
+  <div class="quick-actions">
+    <a class="button button--primary" href="{{ url_for('admin.task_new') }}">Новое задание</a>
+    <a class="button button--secondary" href="{{ url_for('admin.groups') }}">Создать группу</a>
+    <a class="button button--secondary" href="{{ url_for('reports.reports') }}">Открыть отчёты</a>
+  </div>
+  <section class="panel" aria-labelledby="recent-audit-title">
+    <div class="section-heading section-heading--compact">
+      <h2 id="recent-audit-title">Последние изменения</h2>
+      <a class="text-link" href="{{ url_for('admin.audit') }}">Весь журнал →</a>
+    </div>
+    {% if audit %}
+      <ul class="audit-list">
+        {% for entry in audit %}
+          <li><span class="audit-list__time">{{ entry.created_at[:16]|replace('T', ' ') }}</span> <span class="tag tag--small">{{ entry.table_name }}.{{ entry.action }}</span> {{ entry.details }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="muted">Журнал пока пуст.</p>{% endif %}
+  </section>
+{% endblock %}

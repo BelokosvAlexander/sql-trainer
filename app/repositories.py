@@ -177,3 +177,143 @@ def get_task_neighbours(task_id: int) -> dict:
         "previous": rows[index - 1] if index > 0 else None,
         "next": rows[index + 1] if index + 1 < len(rows) else None,
     }
+
+
+# ---------------------------------------------------------------------------
+# Каталог, теги и персональные подборки
+# ---------------------------------------------------------------------------
+
+CATALOG_STATUSES = {"all", "solved", "unsolved"}
+
+
+def get_tags_with_counts() -> list:
+    return get_app_db().execute(
+        """
+        SELECT g.slug, g.title, COUNT(t.id) AS task_count
+        FROM tags AS g
+        JOIN task_tags AS tt ON tt.tag_id = g.id
+        JOIN tasks AS t ON t.id = tt.task_id AND t.is_active = 1
+        GROUP BY g.id
+        ORDER BY g.id
+        """
+    ).fetchall()
+
+
+def get_task_tags(task_id: int) -> list:
+    return get_app_db().execute(
+        """
+        SELECT g.slug, g.title
+        FROM task_tags AS tt
+        JOIN tags AS g ON g.id = tt.tag_id
+        WHERE tt.task_id = ?
+        ORDER BY g.id
+        """,
+        (task_id,),
+    ).fetchall()
+
+
+def search_tasks(client_id: str, *, query: str = "", topic: str = "",
+                 tag: str = "", difficulty: int | None = None,
+                 kind: str = "", status: str = "all") -> list:
+    """Поиск по каталогу: условия WHERE добавляются только для заданных
+    фильтров, значения всегда передаются параметрами."""
+    conditions = ["t.is_active = 1"]
+    parameters: list = [client_id]
+    if query:
+        conditions.append("(t.title LIKE ? ESCAPE '\\' OR t.prompt LIKE ? ESCAPE '\\')")
+        pattern = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        parameters.extend([pattern, pattern])
+    if topic:
+        conditions.append("p.slug = ?")
+        parameters.append(topic)
+    if tag:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM task_tags AS tt JOIN tags AS g ON g.id = tt.tag_id "
+            "WHERE tt.task_id = t.id AND g.slug = ?)"
+        )
+        parameters.append(tag)
+    if difficulty in (1, 2, 3):
+        conditions.append("t.difficulty = ?")
+        parameters.append(difficulty)
+    if kind in ("query", "modify"):
+        conditions.append("t.kind = ?")
+        parameters.append(kind)
+    if status == "solved":
+        conditions.append("s.task_id IS NOT NULL")
+    elif status == "unsolved":
+        conditions.append("s.task_id IS NULL")
+    return get_app_db().execute(
+        f"""
+        SELECT t.slug, t.title, t.difficulty, t.kind,
+               p.slug AS topic_slug, p.title AS topic_title,
+               s.task_id IS NOT NULL AS solved,
+               (SELECT group_concat(g.title, ' · ')
+                FROM task_tags AS tt JOIN tags AS g ON g.id = tt.tag_id
+                WHERE tt.task_id = t.id) AS tag_titles
+        FROM tasks AS t
+        JOIN topics AS p ON p.id = t.topic_id
+        LEFT JOIN solved_tasks AS s ON s.task_id = t.id AND s.client_id = ?
+        WHERE {' AND '.join(conditions)}
+        ORDER BY p.position, t.position
+        """,
+        parameters,
+    ).fetchall()
+
+
+def get_next_unsolved(client_id: str):
+    return get_app_db().execute(
+        """
+        SELECT t.slug, t.title, p.title AS topic_title
+        FROM tasks AS t
+        JOIN topics AS p ON p.id = t.topic_id
+        WHERE t.is_active = 1
+          AND NOT EXISTS (SELECT 1 FROM solved_tasks AS s
+                          WHERE s.task_id = t.id AND s.client_id = ?)
+        ORDER BY p.position, t.position
+        LIMIT 1
+        """,
+        (client_id,),
+    ).fetchone()
+
+
+def get_solution_info(task_id: int, client_id: str):
+    return get_app_db().execute(
+        "SELECT attempts_to_solve, solved_at FROM solved_tasks "
+        "WHERE task_id = ? AND client_id = ?",
+        (task_id, client_id),
+    ).fetchone()
+
+
+def get_task_attempts(task_id: int, client_id: str, limit: int = 5) -> list:
+    return get_app_db().execute(
+        """
+        SELECT id, action, status, is_correct, created_at, sql_text
+        FROM attempts
+        WHERE task_id = ? AND client_id = ?
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (task_id, client_id, limit),
+    ).fetchall()
+
+
+def get_own_attempt_sql(attempt_id: int, task_id: int, client_id: str):
+    row = get_app_db().execute(
+        "SELECT sql_text FROM attempts WHERE id = ? AND task_id = ? AND client_id = ?",
+        (attempt_id, task_id, client_id),
+    ).fetchone()
+    return row["sql_text"] if row else None
+
+
+def get_recently_solved(client_id: str, limit: int = 10) -> list:
+    return get_app_db().execute(
+        """
+        SELECT t.slug, t.title, t.is_active, s.attempts_to_solve, s.solved_at
+        FROM solved_tasks AS s
+        JOIN tasks AS t ON t.id = s.task_id
+        WHERE s.client_id = ?
+        ORDER BY s.solved_at DESC
+        LIMIT ?
+        """,
+        (client_id, limit),
+    ).fetchall()

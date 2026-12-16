@@ -26,7 +26,21 @@
       </span>
     </div>
     <h1>{{ task.title }}</h1>
+    {% if solution_info %}
+      <p class="solved-banner"><span class="status status--correct">Решено</span> с {{ solution_info.attempts_to_solve }}-й проверки, {{ solution_info.solved_at[:10] }}</p>
+    {% endif %}
+    {% if tags %}
+      <ul class="tag-cloud tag-cloud--compact" aria-label="SQL-конструкции в задании">
+        {% for tag in tags %}<li><a class="tag tag--small" href="{{ url_for('main.catalog', tag=tag.slug) }}">{{ tag.title }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
     <div class="task-prompt">{{ task.prompt }}</div>
+    {% if task.kind == 'modify' %}
+      <div class="notice notice--info sandbox-note">
+        <strong>Задание-песочница.</strong>
+        <p>Можно выполнять INSERT, UPDATE, DELETE, CREATE TABLE и ALTER TABLE, несколько команд через «;». Каждый запуск идёт на свежей копии базы в памяти, настоящая база не меняется. Проверяется состояние данных после вашего скрипта.</p>
+      </div>
+    {% endif %}
     {% if task.hint %}
       <details class="hint">
         <summary>Показать подсказку</summary>
@@ -154,7 +168,13 @@
             {% if result.duration_ms is not none %}
               <div><dt>Время</dt><dd>{{ result.duration_ms }} мс</dd></div>
             {% endif %}
+            {% if result.changed_rows is not none %}
+              <div><dt>Изменено строк</dt><dd>{{ result.changed_rows }}</dd></div>
+            {% endif %}
           </dl>
+          {% if task.kind == 'modify' and result.status == 'ok' %}
+            <p class="muted">Таблица выше — состояние данных после вашего скрипта (проверочный запрос задания).</p>
+          {% endif %}
         </section>
       {% endif %}
       {% if submitted %}</div>{% endif %}
@@ -216,6 +236,23 @@
         {% endif %}
         <a class="text-link" href="{{ url_for('main.schema') }}">Полная схема базы<span aria-hidden="true"> →</span></a>
       </section>
+      {% if my_attempts %}
+        <section class="panel my-attempts" aria-labelledby="my-attempts-title">
+          <p class="eyebrow">Ваша история</p>
+          <h2 id="my-attempts-title">Последние попытки</h2>
+          <ol class="my-attempts__list">
+            {% for attempt in my_attempts %}
+              <li>
+                <span class="status status--{{ attempt.status }}">
+                  {% if attempt.status == 'correct' %}Верно{% elif attempt.status == 'incorrect' %}Неверно{% elif attempt.status == 'sql_error' %}Ошибка{% elif attempt.status == 'ok' %}Запуск{% else %}{{ attempt.status|replace('_', ' ') }}{% endif %}
+                </span>
+                <time datetime="{{ attempt.created_at }}">{{ attempt.created_at[5:16]|replace('T', ' ') }}</time>
+                <a href="{{ url_for('main.task_detail', slug=task.slug, attempt=attempt.id) }}#sql" aria-label="Загрузить SQL попытки от {{ attempt.created_at[:16]|replace('T', ' ') }} в редактор">в редактор</a>
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
     </aside>
   </div>
 

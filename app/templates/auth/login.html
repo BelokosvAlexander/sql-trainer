@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Вход — SQL-тренажёр{% endblock %}
+{% block content %}
+  <div class="auth-layout">
+    <section class="panel auth-card" aria-labelledby="login-title">
+      <p class="eyebrow">Учётная запись</p>
+      <h1 id="login-title">Вход</h1>
+      <p class="muted">После входа попытки этого браузера добавятся к вашей истории.</p>
+      {% if error %}
+        <div class="notice notice--error" role="alert"><p>{{ error }}</p></div>
+      {% endif %}
+      <form method="post" action="{{ url_for('auth.login') }}" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label class="field-label" for="email">Электронная почта</label>
+        <input class="text-input" id="email" name="email" type="email" autocomplete="email" required value="{{ email }}">
+        <label class="field-label" for="password">Пароль</label>
+        <input class="text-input" id="password" name="password" type="password" autocomplete="current-password" required>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">Войти</button>
+        </div>
+      </form>
+      <p class="muted">Нет учётной записи? <a href="{{ url_for('auth.register') }}">Зарегистрируйтесь</a>. Решать задания можно и без неё.</p>
+    </section>
+  </div>
+{% endblock %}

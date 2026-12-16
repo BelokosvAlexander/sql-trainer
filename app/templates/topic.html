@@ -24,10 +24,10 @@
       {% for task in tasks %}
         <li>
           <article class="card task-card">
-            <div class="task-card__number" aria-hidden="true">{{ task.position }}</div>
+            <div class="task-card__number" aria-hidden="true">{{ loop.index }}</div>
             <div class="task-card__body">
               <div class="card-topline">
-                <span class="sequence">Задание {{ task.position }}</span>
+                <span class="sequence">Задание {{ loop.index }}{% if task.kind == 'modify' %} · песочница{% endif %}</span>
                 {% if task.solved %}
                   <span class="status status--correct">Решено</span>
                 {% elif task.last_status %}

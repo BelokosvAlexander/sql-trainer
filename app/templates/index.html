@@ -2,7 +2,7 @@
 
 {% block title %}SQL-тренажёр — практика SQL на базе Chinook{% endblock %}
 
-{% block meta_description %}Бесплатный SQL-тренажёр: 25 практических заданий по SELECT, JOIN, GROUP BY и подзапросам на учебной базе Chinook с проверкой решений.{% endblock %}
+{% block meta_description %}Бесплатный SQL-тренажёр: практические задания по SELECT, JOIN, GROUP BY, подзапросам и изменению данных на учебной базе Chinook с проверкой решений.{% endblock %}
 
 {% block content %}
   <section class="hero" aria-labelledby="page-title">
@@ -37,6 +37,18 @@
       <p class="muted">Задания пока не добавлены.</p>
     {% endif %}
 
+    {% if next_task %}
+      <div class="continue-card">
+        <div>
+          <p class="eyebrow">{% if stats.total_attempts %}Продолжить{% else %}С чего начать{% endif %}</p>
+          <p class="continue-card__title">{{ next_task.title }} <span class="muted">· {{ next_task.topic_title }}</span></p>
+        </div>
+        <a class="button button--primary" href="{{ url_for('main.task_detail', slug=next_task.slug) }}">{% if stats.total_attempts %}Следующее задание{% else %}Начать{% endif %} →</a>
+      </div>
+    {% elif stats.total_tasks %}
+      <div class="notice notice--success"><strong>Все задания решены!</strong><p>Можно повторить темы через <a href="{{ url_for('main.catalog') }}">каталог</a>.</p></div>
+    {% endif %}
+
     <dl class="stats-grid">
       <div>
         <dt>Всего заданий</dt>
@@ -67,7 +79,7 @@
         {% for topic in topics %}
           <article class="card topic-card">
             <div class="card-topline">
-              <span class="sequence">Тема {{ topic.position }}</span>
+              <span class="sequence">Тема {{ loop.index }}</span>
               {% if topic.task_count > 0 and topic.solved_count == topic.task_count %}
                 <span class="status status--correct">Завершена</span>
               {% endif %}

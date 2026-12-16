@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav, data_table %}
+{% block title %}SQL-консоль — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.console') }}
+  <header class="page-header">
+    <p class="eyebrow">Администрирование</p>
+    <h1>SQL-консоль служебной базы</h1>
+    <p class="muted">Соединение с <code>app.db</code> открывается только на чтение (<code>mode=ro</code>, <code>query_only</code>): изменить данные из консоли невозможно.</p>
+  </header>
+  <nav class="tag-cloud" aria-label="Готовые примеры">
+    {% for title, _sql in examples %}<a class="tag" href="{{ url_for('admin.console', example=loop.index0) }}">{{ title }}</a>{% endfor %}
+  </nav>
+  <form method="post" class="panel stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field-label" for="sql">Запрос</label>
+    <textarea class="sql-input" id="sql" name="sql" rows="8" required spellcheck="false" wrap="off">{{ sql }}</textarea>
+    <div class="form-actions"><button class="button button--primary" type="submit">Выполнить</button></div>
+  </form>
+  {% if result %}
+    <section class="panel result-panel" aria-labelledby="console-result-title">
+      <h2 id="console-result-title">Результат</h2>
+      {% if result.error_message %}
+        <div class="query-message query-message--error" role="alert"><p>{{ result.error_message }}</p></div>
+      {% endif %}
+      {% if result.columns %}{{ data_table(result.columns, result.display_rows, caption='Результат запроса к служебной базе') }}{% endif %}
+      <dl class="result-meta"><div><dt>Строк</dt><dd>{{ result.row_count }}</dd></div><div><dt>Время</dt><dd>{{ result.duration_ms }} мс</dd></div></dl>
+    </section>
+  {% endif %}
+{% endblock %}

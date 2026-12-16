@@ -209,6 +209,16 @@ def connect_chinook() -> sqlite3.Connection:
     return connection
 
 
+def connect_app_readonly() -> sqlite3.Connection:
+    """Отдельное соединение со служебной базой только на чтение (SQL-консоль)."""
+    path = Path(current_app.config["DATABASE"]).resolve(strict=True)
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    connection.execute("PRAGMA query_only = ON")
+    connection.execute("PRAGMA trusted_schema = OFF")
+    connection.enable_load_extension(False)
+    return connection
+
+
 def get_schema_tables(task_slug: str | None = None) -> list[dict]:
     wanted = TASK_TABLES.get(task_slug) if task_slug else None
     connection = connect_chinook()

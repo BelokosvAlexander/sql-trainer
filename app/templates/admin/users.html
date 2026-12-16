@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Пользователи — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.users') }}
+  <header class="page-header">
+    <p class="eyebrow">Администрирование</p>
+    <h1>Пользователи</h1>
+    <p class="muted">Данные берутся из представления <code>v_user_progress</code>. Снять роль с последнего администратора не даст триггер <code>trg_users_keep_last_admin</code>.</p>
+  </header>
+  <div class="result-scroll" role="region" aria-label="Пользователи" tabindex="0">
+    <table class="result-table admin-table">
+      <thead><tr><th scope="col">Пользователь</th><th scope="col">Группа</th><th scope="col">Решено</th><th scope="col">Попыток</th><th scope="col">Роль</th></tr></thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td>{{ user.display_name }}<div class="muted small">{{ user.email }}</div></td>
+            <td>{{ user.group_name or '—' }}</td>
+            <td>{{ user.solved_count }}</td>
+            <td>{{ user.attempt_count }}</td>
+            <td>
+              <form method="post" class="inline-fields">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                <label class="visually-hidden" for="role-{{ user.user_id }}">Роль пользователя {{ user.display_name }}</label>
+                <select class="text-input text-input--compact" id="role-{{ user.user_id }}" name="role">
+                  {% for role in roles %}<option value="{{ role }}"{% if user.role == role %} selected{% endif %}>{{ role_titles[role] }}</option>{% endfor %}
+                </select>
+                <button class="button button--secondary button--small" type="submit">Сохранить</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

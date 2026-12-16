@@ -44,9 +44,25 @@
       </a>
       <nav class="main-nav" aria-label="Основная навигация">
         <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Темы</a>
+        <a href="{{ url_for('main.catalog') }}"{% if request.endpoint == 'main.catalog' %} aria-current="page"{% endif %}>Все задания</a>
         <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схема базы</a>
         <a href="{{ url_for('main.attempts') }}"{% if request.endpoint == 'main.attempts' %} aria-current="page"{% endif %}>История</a>
+        {% if current_user and current_user.role in ['teacher', 'admin'] %}
+          <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Преподавателю</a>
+        {% endif %}
       </nav>
+      <div class="user-menu">
+        {% if current_user %}
+          <a class="user-menu__name" href="{{ url_for('auth.account') }}"{% if request.endpoint == 'auth.account' %} aria-current="page"{% endif %}>{{ current_user.display_name }}</a>
+          <form action="{{ url_for('auth.logout') }}" method="post" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button">Выйти</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}"{% if request.endpoint == 'auth.login' %} aria-current="page"{% endif %}>Войти</a>
+          <a class="button button--primary button--small" href="{{ url_for('auth.register') }}">Регистрация</a>
+        {% endif %}
+      </div>
     </div>
   </header>
 
@@ -73,6 +89,32 @@
 
     {% block content %}{% endblock %}
   </main>
+
+  {% set page_sql = sql_log() %}
+  {% if page_sql %}
+    <section class="container sql-log" aria-labelledby="sql-log-title">
+      <details>
+        <summary>
+          <span id="sql-log-title">SQL-журнал страницы</span>
+          <span class="sql-log__meta">{{ page_sql|length }} {{ 'команда' if page_sql|length % 10 == 1 and page_sql|length % 100 != 11 else ('команды' if page_sql|length % 10 in [2, 3, 4] and page_sql|length % 100 not in [12, 13, 14] else 'команд') }} · {{ '%.1f'|format(page_sql|sum(attribute='duration_ms')) }} мс</span>
+        </summary>
+        <p class="muted">Все обращения к базам данных при построении этой страницы. Запросы написаны вручную, значения передаются параметрами <code>?</code> отдельно от текста команды.</p>
+        <ol class="sql-log__list">
+          {% for entry in page_sql %}
+            <li>
+              <div class="sql-log__head">
+                <span class="sql-log__db">{{ entry.database }}</span>
+                <span class="muted">{{ entry.duration_ms }} мс</span>
+              </div>
+              <code class="sql-log__sql">{{ entry.sql }}</code>
+              {% if entry.parameters %}<div class="sql-log__params">параметры: <code>{{ entry.parameters }}</code></div>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+        {% if sql_log_truncated() %}<p class="muted">Показаны первые {{ page_sql|length }} команд.</p>{% endif %}
+      </details>
+    </section>
+  {% endif %}
 
   <footer class="site-footer">
     <div class="container footer-inner">

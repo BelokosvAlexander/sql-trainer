@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет — SQL-тренажёр{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <p class="eyebrow">Личный кабинет</p>
+    <h1>{{ current_user.display_name }}</h1>
+    <p class="lead">{{ current_user.email }} · {{ role_titles[current_user.role] }}{% if current_user.group_name %} · группа «{{ current_user.group_name }}»{% endif %}</p>
+  </header>
+
+  <section class="progress-panel" aria-labelledby="account-progress-title">
+    <h2 id="account-progress-title">Прогресс</h2>
+    {% if stats.total_tasks %}
+      <progress max="{{ stats.total_tasks }}" value="{{ stats.total_solved }}">{{ stats.total_solved }}</progress>
+    {% endif %}
+    <dl class="stats-grid">
+      <div><dt>Решено</dt><dd>{{ stats.total_solved }} из {{ stats.total_tasks }}</dd></div>
+      <div><dt>Попыток</dt><dd>{{ stats.total_attempts }}</dd></div>
+      <div><dt>Зарегистрирован</dt><dd class="stats-grid__small">{{ current_user.created_at[:10] }}</dd></div>
+    </dl>
+  </section>
+
+  <div class="two-columns">
+    <section class="panel" aria-labelledby="solved-title">
+      <h2 id="solved-title">Последние решения</h2>
+      {% if recent_solved %}
+        <ul class="plain-list">
+          {% for row in recent_solved %}
+            <li>
+              {% if row.is_active %}<a href="{{ url_for('main.task_detail', slug=row.slug) }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}
+              <span class="muted">— с {{ row.attempts_to_solve }}-й проверки, {{ row.solved_at[:10] }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Пока нет решённых заданий.</p>
+        <a class="button button--secondary" href="{{ url_for('main.catalog') }}">Выбрать задание</a>
+      {% endif %}
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="group-title">
+        <h2 id="group-title">Учебная группа</h2>
+        {% if current_user.group_name %}<p>Вы состоите в группе «{{ current_user.group_name }}». Новый код переведёт вас в другую группу.</p>{% else %}<p class="muted">Вы пока не состоите в группе.</p>{% endif %}
+        <form method="post" class="inline-fields">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="join_group">
+          <label class="visually-hidden" for="join_code">Код группы</label>
+          <input class="text-input text-input--code" id="join_code" name="join_code" maxlength="8" required placeholder="Код группы" autocomplete="off">
+          <button class="button button--secondary" type="submit">Вступить</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="password-title">
+        <h2 id="password-title">Смена пароля</h2>
+        <form method="post" class="stack-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="change_password">
+          <label class="field-label" for="current_password">Текущий пароль</label>
+          <input class="text-input" id="current_password" name="current_password" type="password" required autocomplete="current-password">
+          <label class="field-label" for="new_password">Новый пароль</label>
+          <input class="text-input" id="new_password" name="new_password" type="password" required minlength="8" autocomplete="new-password">
+          <div class="form-actions"><button class="button button--secondary" type="submit">Сменить пароль</button></div>
+        </form>
+      </section>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav, form_errors, data_table %}
+{% block title %}{{ 'Редактирование задания' if task else 'Новое задание' }} — панель преподавателя{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.tasks') }}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('admin.tasks') }}">Задания</a></li>
+      <li aria-current="page">{{ task.title if task else 'Новое задание' }}</li>
+    </ol>
+  </nav>
+  <header class="page-header">
+    <p class="eyebrow">{{ 'Редактирование' if task else 'Создание' }}</p>
+    <h1>{{ task.title if task else 'Новое задание' }}</h1>
+    <p class="muted">Перед сохранением эталонное решение выполняется на учебной базе. Задание и его теги сохраняются одной транзакцией.</p>
+  </header>
+  {{ form_errors(errors) }}
+  <form method="post" class="panel stack-form task-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="filters__grid">
+      <div>
+        <label class="field-label" for="title">Название</label>
+        <input class="text-input" id="title" name="title" required maxlength="120" value="{{ form.title }}">
+      </div>
+      <div>
+        <label class="field-label" for="slug">Адрес (slug)</label>
+        <input class="text-input" id="slug" name="slug" required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="{{ form.slug }}">
+      </div>
+      <div>
+        <label class="field-label" for="topic_id">Тема</label>
+        <select class="text-input" id="topic_id" name="topic_id" required>
+          {% for topic in topics %}<option value="{{ topic.id }}"{% if form.topic_id == topic.id %} selected{% endif %}>{{ topic.title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="difficulty">Сложность</label>
+        <select class="text-input" id="difficulty" name="difficulty">
+          {% for value, label in [(1, 'Начальная'), (2, 'Средняя'), (3, 'Высокая')] %}<option value="{{ value }}"{% if form.difficulty == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="kind">Тип задания</label>
+        <select class="text-input" id="kind" name="kind">
+          <option value="query"{% if form.kind == 'query' %} selected{% endif %}>Запрос SELECT</option>
+          <option value="modify"{% if form.kind == 'modify' %} selected{% endif %}>Изменение данных (песочница)</option>
+        </select>
+      </div>
+      <div class="checkbox-field">
+        <label><input type="checkbox" name="order_matters" value="1"{% if form.order_matters %} checked{% endif %}> Порядок строк важен</label>
+      </div>
+    </div>
+    <label class="field-label" for="prompt">Условие</label>
+    <textarea class="text-input" id="prompt" name="prompt" rows="4" required>{{ form.prompt }}</textarea>
+    <label class="field-label" for="hint">Подсказка</label>
+    <textarea class="text-input" id="hint" name="hint" rows="2">{{ form.hint }}</textarea>
+    <label class="field-label" for="starter_sql">Стартовый SQL <span class="muted">(сейчас редактор открывается пустым, поле хранится для будущих режимов)</span></label>
+    <textarea class="sql-input" id="starter_sql" name="starter_sql" rows="3" spellcheck="false">{{ form.starter_sql }}</textarea>
+    <label class="field-label" for="solution_sql">Эталонное решение</label>
+    <textarea class="sql-input" id="solution_sql" name="solution_sql" rows="8" required spellcheck="false">{{ form.solution_sql }}</textarea>
+    <label class="field-label" for="check_sql">Проверочный SELECT <span class="muted">(только для песочницы: выполняется после скрипта студента и после эталона)</span></label>
+    <textarea class="sql-input" id="check_sql" name="check_sql" rows="4" spellcheck="false">{{ form.check_sql }}</textarea>
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">{{ 'Сохранить' if task else 'Создать задание' }}</button>
+      <a class="button button--secondary" href="{{ url_for('admin.tasks') }}">Отмена</a>
+    </div>
+  </form>
+  {% if preview and preview.columns %}
+    <section class="panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">Результат эталона</h2>
+      {{ data_table(preview.columns, preview.display_rows, caption='Результат эталонного решения') }}
+    </section>
+  {% endif %}
+{% endblock %}

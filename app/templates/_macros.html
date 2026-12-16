@@ -1,0 +1,65 @@
+{% macro data_table(columns, rows, caption='Результат запроса', empty='Строк нет.') -%}
+  <div class="result-scroll" role="region" aria-label="{{ caption }}" tabindex="0">
+    <table class="result-table">
+      <caption class="visually-hidden">{{ caption }}</caption>
+      <thead>
+        <tr>{% for column in columns %}<th scope="col"><code>{{ column }}</code></th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            {% for column in columns %}
+              {% set cell = row[loop.index0] %}
+              <td>{% if cell is none %}<span class="null-value">NULL</span>{% else %}{{ cell }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ columns|length or 1 }}" class="empty-cell">{{ empty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{%- endmacro %}
+
+{% macro sql_details(sql, summary='Показать SQL-запрос') -%}
+  <details class="attempt-sql">
+    <summary>{{ summary }}</summary>
+    <pre class="sql-snippet" tabindex="0"><code>{{ sql }}</code></pre>
+  </details>
+{%- endmacro %}
+
+{% macro form_errors(errors) -%}
+  {% if errors %}
+    <div class="notice notice--error" role="alert">
+      <strong>Проверьте форму</strong>
+      <ul class="error-list">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro difficulty_label(value) -%}
+  {% set difficulty_class = {1: 'easy', 2: 'medium', 3: 'hard'}.get(value, 'easy') %}
+  <span class="difficulty difficulty--{{ difficulty_class }}">
+    {% if value == 1 %}Начальная{% elif value == 2 %}Средняя{% elif value == 3 %}Высокая{% else %}{{ value }}{% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro admin_nav(active) -%}
+  <nav class="admin-nav" aria-label="Разделы панели преподавателя">
+    {% set items = [
+      ('admin.dashboard', 'Обзор'),
+      ('admin.tasks', 'Задания'),
+      ('admin.topics', 'Темы'),
+      ('admin.groups', 'Группы'),
+      ('reports.reports', 'Отчёты'),
+      ('admin.audit', 'Журнал изменений'),
+    ] %}
+    {% for endpoint, label in items %}
+      <a href="{{ url_for(endpoint) }}"{% if active == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    {% if current_user and current_user.role == 'admin' %}
+      <a href="{{ url_for('admin.users') }}"{% if active == 'admin.users' %} aria-current="page"{% endif %}>Пользователи</a>
+      <a href="{{ url_for('admin.console') }}"{% if active == 'admin.console' %} aria-current="page"{% endif %}>SQL-консоль</a>
+    {% endif %}
+  </nav>
+{%- endmacro %}

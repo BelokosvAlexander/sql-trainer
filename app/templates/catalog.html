@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import difficulty_label %}
+{% block title %}Все задания — SQL-тренажёр{% endblock %}
+{% block meta_description %}Каталог заданий SQL-тренажёра: поиск по названию, фильтры по теме, SQL-конструкции, сложности и статусу решения.{% endblock %}
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li aria-current="page">Все задания</li>
+    </ol>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">Каталог</p>
+    <h1>Все задания</h1>
+    <p class="lead">Найдите задание по названию или выберите SQL-конструкцию, которую хотите потренировать.</p>
+  </header>
+
+  <form class="panel filters" method="get" action="{{ url_for('main.catalog') }}" role="search" aria-label="Фильтры заданий">
+    <div class="filters__grid">
+      <div>
+        <label class="field-label" for="q">Поиск</label>
+        <input class="text-input" id="q" name="q" type="search" value="{{ filters.query }}" placeholder="Например, клиенты" maxlength="100">
+      </div>
+      <div>
+        <label class="field-label" for="topic">Тема</label>
+        <select class="text-input" id="topic" name="topic">
+          <option value="">Все темы</option>
+          {% for topic in topics %}<option value="{{ topic.slug }}"{% if filters.topic == topic.slug %} selected{% endif %}>{{ topic.title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="difficulty">Сложность</label>
+        <select class="text-input" id="difficulty" name="difficulty">
+          <option value="">Любая</option>
+          {% for value, label in [(1, 'Начальная'), (2, 'Средняя'), (3, 'Высокая')] %}<option value="{{ value }}"{% if filters.difficulty == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="kind">Тип</label>
+        <select class="text-input" id="kind" name="kind">
+          <option value="">Любой</option>
+          <option value="query"{% if filters.kind == 'query' %} selected{% endif %}>Запрос SELECT</option>
+          <option value="modify"{% if filters.kind == 'modify' %} selected{% endif %}>Изменение данных</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="status">Статус</label>
+        <select class="text-input" id="status" name="status">
+          <option value="all"{% if filters.status == 'all' %} selected{% endif %}>Все</option>
+          <option value="unsolved"{% if filters.status == 'unsolved' %} selected{% endif %}>Нерешённые</option>
+          <option value="solved"{% if filters.status == 'solved' %} selected{% endif %}>Решённые</option>
+        </select>
+      </div>
+    </div>
+    {% if filters.tag %}<input type="hidden" name="tag" value="{{ filters.tag }}">{% endif %}
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">Показать</button>
+      <a class="button button--secondary" href="{{ url_for('main.catalog') }}">Сбросить</a>
+    </div>
+  </form>
+
+  <nav class="tag-cloud" aria-label="SQL-конструкции">
+    {% for tag in tags %}
+      <a class="tag{% if filters.tag == tag.slug %} tag--active{% endif %}" href="{{ url_for('main.catalog', tag=(None if filters.tag == tag.slug else tag.slug)) }}"{% if filters.tag == tag.slug %} aria-current="true"{% endif %}>{{ tag.title }} <span>{{ tag.task_count }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <p class="muted" role="status">Найдено заданий: {{ tasks|length }}</p>
+
+  {% if tasks %}
+    <ul class="catalog-list">
+      {% for task in tasks %}
+        <li class="card catalog-item">
+          <div class="catalog-item__main">
+            <p class="sequence">{{ task.topic_title }}</p>
+            <h2><a href="{{ url_for('main.task_detail', slug=task.slug) }}">{{ task.title }}</a></h2>
+            {% if task.tag_titles %}<p class="catalog-item__tags">{{ task.tag_titles }}</p>{% endif %}
+          </div>
+          <div class="catalog-item__side">
+            {% if task.solved %}<span class="status status--correct">Решено</span>{% endif %}
+            {% if task.kind == 'modify' %}<span class="status status--neutral">Песочница</span>{% endif %}
+            {{ difficulty_label(task.difficulty) }}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty-state">
+      <h2>Ничего не найдено</h2>
+      <p>Измените условия поиска или сбросьте фильтры.</p>
+      <a class="button button--secondary" href="{{ url_for('main.catalog') }}">Сбросить фильтры</a>
+    </div>
+  {% endif %}
+{% endblock %}

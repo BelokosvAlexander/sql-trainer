@@ -5,6 +5,7 @@ import sqlite3
 from datetime import timedelta
 from pathlib import Path
 
+import click
 from flask import Flask, abort, redirect, render_template, request, session
 from werkzeug.exceptions import SecurityError
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -159,15 +160,38 @@ def create_app(test_config=None) -> Flask:
 
     @app.context_processor
     def template_helpers():
+        from flask import g
+
         return {
+            "current_user": g.get("user"),
+            "sql_log": lambda: g.get("sql_log", []),
+            "sql_log_truncated": lambda: g.get("sql_log_truncated", False),
             "csrf_token": lambda: session["_csrf_token"],
             "chinook_available": Path(app.config["CHINOOK_DATABASE"]).is_file(),
             "public_base_url": app.config["PUBLIC_BASE_URL"],
         }
 
+    from .admin import bp as admin_bp
+    from .auth import bp as auth_bp
+    from .reports import bp as reports_bp
     from .routes import bp
 
     app.register_blueprint(bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(reports_bp)
+
+    @app.cli.command("set-role")
+    @click.argument("email")
+    @click.argument("role", type=click.Choice(["student", "teacher", "admin"]))
+    def set_role_command(email, role):
+        """Назначить роль зарегистрированному пользователю по почте."""
+        from .accounts import set_role_by_email
+
+        if set_role_by_email(email.strip().lower(), role):
+            click.echo(f"Пользователю {email} назначена роль {role}.")
+        else:
+            raise click.ClickException(f"Пользователь {email} не найден.")
 
     def error_page(error, status_code, title, message):
         return (
@@ -189,6 +213,15 @@ def create_app(test_config=None) -> Flask:
     @app.errorhandler(400)
     def bad_request(error):
         return error_page(error, 400, "Некорректный запрос", error.description)
+
+    @app.errorhandler(403)
+    def forbidden(error):
+        return error_page(
+            error,
+            403,
+            "Недостаточно прав",
+            "Эта страница доступна только преподавателям и администраторам.",
+        )
 
     @app.errorhandler(404)
     def not_found(error):
