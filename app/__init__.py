@@ -183,7 +183,7 @@ def create_app(test_config=None) -> Flask:
 
     @app.cli.command("set-role")
     @click.argument("email")
-    @click.argument("role", type=click.Choice(["student", "teacher", "admin"]))
+    @click.argument("role", type=click.Choice(["student", "admin"]))
     def set_role_command(email, role):
         """Назначить роль зарегистрированному пользователю по почте."""
         from .accounts import set_role_by_email
@@ -220,7 +220,7 @@ def create_app(test_config=None) -> Flask:
             error,
             403,
             "Недостаточно прав",
-            "Эта страница доступна только преподавателям и администраторам.",
+            "Эта страница доступна только администраторам.",
         )
 
     @app.errorhandler(404)

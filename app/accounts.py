@@ -7,10 +7,9 @@ from .db import get_app_db, transaction
 
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # без 0/O и 1/I
-ROLES = ("student", "teacher", "admin")
+ROLES = ("student", "admin")
 ROLE_TITLES = {
     "student": "Студент",
-    "teacher": "Преподаватель",
     "admin": "Администратор",
 }
 

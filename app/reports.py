@@ -1,4 +1,4 @@
-"""Аналитические отчёты по служебной базе для преподавателя.
+"""Аналитические отчёты по служебной базе для администратора.
 
 Каждый отчёт — обычный SQL-запрос с именованным параметром :group_id
 (NULL — все группы). Текст запроса показывается под таблицей.
@@ -186,7 +186,7 @@ ORDER BY avg_solved DESC, study_group""",
 
 
 @bp.get("/reports")
-@role_required("teacher", "admin")
+@role_required("admin")
 def reports():
     group_id = request.args.get("group", type=int)
     connection = get_app_db()

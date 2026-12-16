@@ -1,4 +1,4 @@
-"""Панель преподавателя: задания, темы, группы, пользователи, журнал и консоль."""
+"""Админ-панель: задания, темы, группы, пользователи, журнал и консоль."""
 
 import re
 import sqlite3
@@ -22,7 +22,7 @@ from .sql_runner import run_app_query
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-STAFF = ("teacher", "admin")
+STAFF = ("admin",)
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 CONSOLE_EXAMPLES = [

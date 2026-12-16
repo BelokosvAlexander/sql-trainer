@@ -120,9 +120,9 @@ class AppTestCase(unittest.TestCase):
             connection.execute(sql, parameters)
             connection.commit()
 
-    def make_staff(self, email="teacher@example.com", role="teacher", client=None):
+    def make_staff(self, email="admin@example.com", role="admin", client=None):
         client = client or self.client
-        self.register(email=email, name="Преподаватель", client=client)
+        self.register(email=email, name="Администратор", client=client)
         self.execute("UPDATE users SET role = ? WHERE email = ?", (role, email))
         return client
 
@@ -219,9 +219,9 @@ class AccountTests(AppTestCase):
         self.assertEqual(response.headers["Location"], "/")
 
     def test_account_join_group_and_change_password(self):
-        teacher = self.app.test_client()
-        self.make_staff(client=teacher)
-        self.post("/admin/groups", {"name": "НПИбд-01-25"}, client=teacher)
+        admin_client = self.app.test_client()
+        self.make_staff(client=admin_client)
+        self.post("/admin/groups", {"name": "НПИбд-01-25"}, client=admin_client)
         code = self.query("SELECT join_code FROM study_groups")[0][0]
         self.assertRegex(code, r"^[A-Z2-9]{8}$")
 
@@ -252,14 +252,18 @@ class AccessTests(AppTestCase):
             with self.subTest(path=path, who="student"):
                 self.assertEqual(self.client.get(path).status_code, 403)
 
-    def test_teacher_sees_panel_but_not_admin_only_pages(self):
+    def test_admin_sees_every_panel_page(self):
         self.make_staff()
         for path in ("/admin/", "/admin/tasks", "/admin/topics", "/admin/groups",
-                     "/reports", "/admin/audit", "/admin/tasks/new"):
+                     "/reports", "/admin/audit", "/admin/tasks/new",
+                     "/admin/users", "/admin/console"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 200)
-        self.assertEqual(self.client.get("/admin/users").status_code, 403)
-        self.assertEqual(self.client.get("/admin/console").status_code, 403)
+
+    def test_only_student_and_admin_roles_exist(self):
+        self.register()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.execute("UPDATE users SET role = 'teacher'")
 
     def test_cli_set_role(self):
         self.register()
@@ -359,7 +363,7 @@ class AdminCatalogTests(AppTestCase):
             self.execute("UPDATE tasks SET check_sql = NULL WHERE slug = 'custom-insert'")
 
     def test_last_admin_cannot_be_demoted(self):
-        self.make_staff(email="admin@example.com", role="admin")
+        self.make_staff()
         admin_id = self.query("SELECT id FROM users")[0][0]
         response = self.post("/admin/users", {"user_id": admin_id, "role": "student"},
                              follow_redirects=True)
@@ -367,22 +371,22 @@ class AdminCatalogTests(AppTestCase):
         self.assertEqual(self.query("SELECT role FROM users")[0][0], "admin")
 
     def test_group_code_is_immutable(self):
-        teacher = self.make_staff()
-        self.post("/admin/groups", {"name": "Группа 1"}, client=teacher)
+        admin_client = self.make_staff()
+        self.post("/admin/groups", {"name": "Группа 1"}, client=admin_client)
         with self.assertRaises(sqlite3.IntegrityError):
             self.execute("UPDATE study_groups SET join_code = 'AAAAAAAA'")
 
     def test_reports_render_with_data_and_group_filter(self):
         student = self.app.test_client()
-        teacher = self.make_staff()
-        self.post("/admin/groups", {"name": "Группа 1"}, client=teacher)
+        admin_client = self.make_staff()
+        self.post("/admin/groups", {"name": "Группа 1"}, client=admin_client)
         group_id, code = self.query("SELECT id, join_code FROM study_groups")[0]
         self.register(email="s1@example.com", code=code, client=student)
         self.solve_brazil(client=student)
 
         for url in ("/reports", f"/reports?group={group_id}"):
             with self.subTest(url=url):
-                response = teacher.get(url)
+                response = admin_client.get(url)
                 html = response.get_data(as_text=True)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("Рейтинг студентов", html)
@@ -391,7 +395,7 @@ class AdminCatalogTests(AppTestCase):
                 self.assertEqual(html.count('class="panel report"'), 9)
 
     def test_console_is_read_only_and_admin_only(self):
-        self.make_staff(email="admin@example.com", role="admin")
+        self.make_staff()
         ok = self.post("/admin/console", {"sql": "SELECT COUNT(*) AS n FROM v_task_stats"})
         self.assertIn("<code>n</code>", ok.get_data(as_text=True))
         for sql in ("DELETE FROM attempts", "UPDATE users SET role = 'student'"):

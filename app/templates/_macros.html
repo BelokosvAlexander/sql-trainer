@@ -45,7 +45,7 @@
 {%- endmacro %}
 
 {% macro admin_nav(active) -%}
-  <nav class="admin-nav" aria-label="Разделы панели преподавателя">
+  <nav class="admin-nav" aria-label="Разделы админ-панели">
     {% set items = [
       ('admin.dashboard', 'Обзор'),
       ('admin.tasks', 'Задания'),
@@ -57,9 +57,7 @@
     {% for endpoint, label in items %}
       <a href="{{ url_for(endpoint) }}"{% if active == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
-    {% if current_user and current_user.role == 'admin' %}
-      <a href="{{ url_for('admin.users') }}"{% if active == 'admin.users' %} aria-current="page"{% endif %}>Пользователи</a>
-      <a href="{{ url_for('admin.console') }}"{% if active == 'admin.console' %} aria-current="page"{% endif %}>SQL-консоль</a>
-    {% endif %}
+    <a href="{{ url_for('admin.users') }}"{% if active == 'admin.users' %} aria-current="page"{% endif %}>Пользователи</a>
+    <a href="{{ url_for('admin.console') }}"{% if active == 'admin.console' %} aria-current="page"{% endif %}>SQL-консоль</a>
   </nav>
 {%- endmacro %}

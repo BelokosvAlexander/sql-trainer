@@ -47,8 +47,8 @@
         <a href="{{ url_for('main.catalog') }}"{% if request.endpoint == 'main.catalog' %} aria-current="page"{% endif %}>Все задания</a>
         <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схема базы</a>
         <a href="{{ url_for('main.attempts') }}"{% if request.endpoint == 'main.attempts' %} aria-current="page"{% endif %}>История</a>
-        {% if current_user and current_user.role in ['teacher', 'admin'] %}
-          <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Преподавателю</a>
+        {% if current_user and current_user.role == 'admin' %}
+          <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Админка</a>
         {% endif %}
       </nav>
       <div class="user-menu">

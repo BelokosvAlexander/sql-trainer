@@ -234,7 +234,7 @@ def check_task(slug: str):
             check = CheckResult(
                 None,
                 status,
-                "Эталонный запрос настроен неправильно. Обратитесь к преподавателю.",
+                "Эталонный запрос настроен неправильно. Обратитесь к администратору.",
             )
         else:
             check = compare_results(actual, expected, bool(task["order_matters"]))

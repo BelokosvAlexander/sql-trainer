@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS users (
                   CHECK (length(trim(display_name)) BETWEEN 2 AND 60),
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'student'
-                  CHECK (role IN ('student', 'teacher', 'admin')),
+                  CHECK (role IN ('student', 'admin')),
     group_id      INTEGER REFERENCES study_groups(id) ON DELETE SET NULL,
     client_id     TEXT NOT NULL UNIQUE,
     created_at    TEXT NOT NULL
