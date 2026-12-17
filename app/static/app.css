@@ -3593,6 +3593,37 @@ progress::-moz-progress-bar {
   }
 }
 
+/* Вошедший пользователь: имя сворачивается в аватар, меню плотнее — шапка в одну строку. */
+.header-inner--auth .main-nav {
+  gap: 0;
+}
+
+.header-inner--auth .main-nav a {
+  padding: 8px 9px;
+}
+
+.user-menu > a.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.user-menu > a.user-avatar:hover,
+.user-menu > a.user-avatar[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
 /* Средние экраны: меню из шести пунктов и кнопки входа в одну строку. */
 @media (min-width: 681px) and (max-width: 1240px) {
   .header-inner {

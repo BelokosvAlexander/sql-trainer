@@ -38,7 +38,7 @@
   <a class="skip-link" href="#main-content">Перейти к содержимому</a>
 
   <header class="site-header">
-    <div class="container header-inner">
+    <div class="container header-inner{% if current_user %} header-inner--auth{% endif %}">
       <a class="brand" href="{{ url_for('main.index') }}" aria-label="SQL BOOTCAMP — главная страница">
         <span class="brand-mark" aria-hidden="true">&gt;_</span>
         <span class="brand-name">SQL<span class="brand-name__accent">BOOTCAMP</span></span>
@@ -66,7 +66,7 @@
       {% endif %}
       <div class="user-menu">
         {% if current_user %}
-          <a class="user-menu__name" href="{{ url_for('auth.account') }}"{% if request.endpoint == 'auth.account' %} aria-current="page"{% endif %}>{{ current_user.display_name }}</a>
+          <a class="user-avatar" href="{{ url_for('auth.account') }}"{% if request.endpoint == 'auth.account' %} aria-current="page"{% endif %} title="{{ current_user.display_name }}" aria-label="Аккаунт: {{ current_user.display_name }}">{{ current_user.display_name[:1]|upper }}</a>
           <form action="{{ url_for('auth.logout') }}" method="post" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="link-button">Выйти</button>
