@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0c0c0d">
   {% set page_title = self.title()|trim %}
-  {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебных базах Chinook и Sakila: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
+  {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебных базах Chinook, Sakila и «Кинотеатр»: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
   {% set page_description = page_description_source|trim %}
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
@@ -131,11 +131,12 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p class="footer-brand"><span class="brand-mark" aria-hidden="true">&gt;_</span> SQL BOOTCAMP <span class="muted">· практика SQL на базах Chinook и Sakila · бесплатно</span></p>
+      <p class="footer-brand"><span class="brand-mark" aria-hidden="true">&gt;_</span> SQL BOOTCAMP <span class="muted">· практика SQL на трёх учебных базах · бесплатно</span></p>
       <nav class="footer-nav" aria-label="Ссылки в подвале">
         <a href="{{ url_for('main.catalog') }}">Все задания</a>
         <a href="{{ url_for('main.schema') }}">Схема Chinook</a>
         <a href="{{ url_for('main.schema', dataset='sakila') }}">Схема Sakila</a>
+        <a href="{{ url_for('main.schema', dataset='cinema') }}">Схема «Кинотеатра»</a>
         <a href="{{ url_for('main.theory_index') }}">Теория</a>
         <a href="{{ url_for('main.console') }}">SQL-консоль</a>
         <a href="{{ url_for('main.progress') }}">Мой прогресс</a>

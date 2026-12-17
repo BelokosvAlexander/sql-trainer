@@ -83,6 +83,35 @@ DATASETS: dict[str, Dataset] = {
         ),
         source_url="https://github.com/jOOQ/sakila",
     ),
+    "cinema": Dataset(
+        slug="cinema",
+        title="Кинотеатр",
+        subtitle="Сеть кинотеатров",
+        description=(
+            "Наша собственная база в 3НФ: три кинотеатра, залы и места, фильмы и "
+            "жанры, сеансы, зрители с уровнями лояльности, сотрудники с "
+            "иерархией подчинения, билеты и отзывы. 12 таблиц, данные вымышлены."
+        ),
+        file_name="cinema.db",
+        config_key="CINEMA_DATABASE",
+        sha256="9d176f1ae5f5c634ca9bd27d714252aa6153ebc4f7dd2cbf7f1d93a8b97e3978",
+        position=3,
+        schema_order=(
+            "cinemas",
+            "halls",
+            "seats",
+            "films",
+            "genres",
+            "film_genres",
+            "screenings",
+            "tickets",
+            "customers",
+            "loyalty_levels",
+            "employees",
+            "reviews",
+        ),
+        source_url="",
+    ),
 }
 
 DEFAULT_DATASET = "chinook"

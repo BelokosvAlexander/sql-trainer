@@ -433,6 +433,11 @@ CONSOLE_EXAMPLES = {
         ("Аренды по месяцам", "SELECT strftime('%Y-%m', rental_date) AS month, COUNT(*) AS rentals\nFROM rental\nGROUP BY month\nORDER BY month;"),
         ("Список таблиц", "SELECT name\nFROM sqlite_master\nWHERE type = 'table'\nORDER BY name;"),
     ],
+    "cinema": [
+        ("Афиша на 1 ноября", "SELECT s.starts_at, f.title, h.name AS hall, s.base_price\nFROM screenings AS s\nJOIN films AS f ON f.film_id = s.film_id\nJOIN halls AS h ON h.hall_id = s.hall_id\nWHERE date(s.starts_at) = '2026-11-01' AND h.cinema_id = 1\nORDER BY s.starts_at;"),
+        ("Выручка по фильмам", "SELECT f.title, COUNT(*) AS tickets, SUM(t.price) AS revenue\nFROM tickets AS t\nJOIN screenings AS s ON s.screening_id = t.screening_id\nJOIN films AS f ON f.film_id = s.film_id\nWHERE t.status = 'paid'\nGROUP BY f.film_id, f.title\nORDER BY revenue DESC;"),
+        ("Список таблиц", "SELECT name\nFROM sqlite_master\nWHERE type = 'table'\nORDER BY name;"),
+    ],
 }
 
 

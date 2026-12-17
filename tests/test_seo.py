@@ -108,9 +108,9 @@ class SeoTests(unittest.TestCase):
         namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locations = [node.text for node in root.findall("s:url/s:loc", namespace)]
         # главная, каталог, теория, консоль + по 2 страницы на базу (база, схема)
-        # + 8 статей + 16 тем + 70 заданий
-        self.assertEqual(len(locations), 102)
-        self.assertEqual(len(set(locations)), 102)
+        # для трёх баз + 12 статей + 36 тем + 145 заданий
+        self.assertEqual(len(locations), 203)
+        self.assertEqual(len(set(locations)), 203)
         self.assertEqual(locations[0], f"{PUBLIC_ORIGIN}/")
         self.assertIn(f"{PUBLIC_ORIGIN}/schema", locations)
         self.assertIn(f"{PUBLIC_ORIGIN}/catalog", locations)

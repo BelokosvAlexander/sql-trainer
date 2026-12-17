@@ -52,6 +52,8 @@ SANDBOX_ACTIONS = ALLOWED_ACTIONS | {
     sqlite3.SQLITE_DELETE,
     sqlite3.SQLITE_CREATE_TABLE,
     sqlite3.SQLITE_CREATE_INDEX,
+    # CREATE INDEX заполняет новый индекс через внутренний REINDEX.
+    sqlite3.SQLITE_REINDEX,
     sqlite3.SQLITE_CREATE_VIEW,
     sqlite3.SQLITE_ALTER_TABLE,
     sqlite3.SQLITE_DROP_TABLE,

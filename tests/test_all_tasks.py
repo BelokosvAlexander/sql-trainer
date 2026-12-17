@@ -10,7 +10,9 @@ from markupsafe import escape
 from app import create_app
 from app.db import get_app_db
 from app.repositories import get_stats
-from app.seed import seed_database
+from app.cinema_tasks import CINEMA_TASKS, CINEMA_TOPICS
+from app.practice_tasks import PRACTICE_TASKS, PRACTICE_TOPICS
+from app.seed import TOPICS, seed_database, task_difficulty
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +90,17 @@ EXPECTED_TASKS = [
     ("sakila-delete-idle-copies", "sakila-modify", 3, 2),
     ("sakila-vip-table", "sakila-modify", 4, 2),
 ]
+# Новые темы (условия, окна, рекурсия, проектирование) и база «Кинотеатр»:
+# метаданные берутся из модулей заданий, порядок — как в каталоге.
+TOPIC_POSITION = {slug: position for slug, _title, _description, position in TOPICS}
+EXPECTED_TASKS = sorted(
+    EXPECTED_TASKS
+    + [
+        (task["slug"], task["topic"], task["position"], task_difficulty(task))
+        for task in PRACTICE_TASKS + CINEMA_TASKS
+    ],
+    key=lambda item: (TOPIC_POSITION[item[1]], item[2]),
+)
 TASK_COUNT = len(EXPECTED_TASKS)
 EXPECTED_TOPICS = [
     ("basics", "Основы SELECT"),
@@ -108,6 +121,7 @@ EXPECTED_TOPICS = [
     ("sakila-modify", "Изменение данных (песочница)"),
 ]
 
+EXPECTED_TOPICS += [(slug, title) for slug, title, _d, _p in PRACTICE_TOPICS + CINEMA_TOPICS]
 
 class AllTasksTests(unittest.TestCase):
     def setUp(self):

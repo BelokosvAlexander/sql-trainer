@@ -193,7 +193,7 @@ class RegressionTests(unittest.TestCase):
                 duration_ms=0,
             )
             before = get_stats(client_id)
-            self.assertEqual(before["total_tasks"], 70)
+            self.assertEqual(before["total_tasks"], 145)
             self.assertEqual(before["total_solved"], 1)
 
             connection = get_app_db()
@@ -209,11 +209,11 @@ class RegressionTests(unittest.TestCase):
             )
             active_tasks = get_tasks_for_topic(topic["id"], client_id)
 
-        self.assertEqual(after["total_tasks"], 69)
+        self.assertEqual(after["total_tasks"], 144)
         self.assertEqual(after["total_solved"], 0)
         self.assertEqual(after["total_attempts"], 1)
         self.assertLessEqual(after["total_solved"], after["total_tasks"])
-        self.assertEqual(topic["task_count"], 5)
+        self.assertEqual(topic["task_count"], 8)
         self.assertEqual(topic["solved_count"], 0)
         self.assertEqual(topic["attempt_count"], 0)
         self.assertEqual(
@@ -224,7 +224,7 @@ class RegressionTests(unittest.TestCase):
             ),
             (topic["task_count"], topic["solved_count"], topic["attempt_count"]),
         )
-        self.assertEqual(len(active_tasks), 5)
+        self.assertEqual(len(active_tasks), 8)
         self.assertNotIn(
             "customers-brazil", {row["slug"] for row in active_tasks}
         )

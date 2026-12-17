@@ -10,6 +10,8 @@ from app.db import TASK_TABLES, connect_dataset, get_schema_tables
 from app.extra_tasks import NEW_TASKS
 from app.more_tasks import MORE_TASKS
 from app.sakila_tasks import SAKILA_TASKS
+from app.practice_tasks import PRACTICE_TASKS
+from app.cinema_tasks import CINEMA_TASKS
 from app.seed import TASKS, TOPICS, topic_dataset
 from app.sql_runner import run_query, run_script
 
@@ -28,7 +30,7 @@ EXPECTED_COLUMNS = {
     "top-tracks-per-genre": ["GenreId", "GenreName", "TrackId", "TrackName", "Milliseconds", "DurationRank"],
     "monthly-running-revenue": ["Month", "InvoiceCount", "Revenue", "RunningTotal"],
 }
-DESCRIBED_TASKS = NEW_TASKS + MORE_TASKS + SAKILA_TASKS
+DESCRIBED_TASKS = NEW_TASKS + MORE_TASKS + SAKILA_TASKS + PRACTICE_TASKS + CINEMA_TASKS
 EXPECTED_COLUMNS.update({task["slug"]: task["expected_columns"] for task in DESCRIBED_TASKS})
 EXPECTED_ROWS = {task["slug"]: task["expected_rows"] for task in DESCRIBED_TASKS}
 EXPECTED_ROWS.update({
@@ -47,8 +49,8 @@ EXPECTED_ROWS.update({
 })
 
 
-EXPECTED_TOPIC_COUNT = 16
-EXPECTED_TASK_COUNT = 70
+EXPECTED_TOPIC_COUNT = 36
+EXPECTED_TASK_COUNT = 145
 
 
 def require(condition, message):
@@ -122,7 +124,7 @@ def main():
             with app.test_request_context():
                 validate(app)
     print(
-        f"Обе учебные базы и все {EXPECTED_TASK_COUNT} эталонных решений проверены; "
+        f"Все {len(DATASETS)} учебные базы и все {EXPECTED_TASK_COUNT} эталонных решений проверены; "
         "рабочая история не изменена."
     )
 

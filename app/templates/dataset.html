@@ -25,7 +25,11 @@
       <a class="button button--ghost" href="{{ url_for('main.schema', dataset=dataset.slug) }}">Схема базы</a>
       <a class="button button--ghost" href="{{ url_for('main.catalog', db=dataset.slug) }}">Задания списком</a>
     </div>
-    <p class="muted small">Источник: <a href="{{ info.source_url }}" rel="noopener">{{ info.source_url|replace('https://', '') }}</a> · открытая учебная база, подключена только на чтение.</p>
+    {% if info.source_url %}
+      <p class="muted small">Источник: <a href="{{ info.source_url }}" rel="noopener">{{ info.source_url|replace('https://', '') }}</a> · открытая учебная база, подключена только на чтение.</p>
+    {% else %}
+      <p class="muted small">Собственная база проекта: схема спроектирована нами, данные сгенерированы скриптом <code>scripts/build_cinema.py</code>. Подключена только на чтение.</p>
+    {% endif %}
   </header>
 
   {% if not dataset_available(dataset.slug) %}

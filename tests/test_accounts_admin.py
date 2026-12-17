@@ -529,26 +529,28 @@ class SqlLogAndCatalogTests(AppTestCase):
 
     def test_catalog_filters_by_tag_status_kind_and_escapes_like(self):
         all_html = self.client.get("/catalog").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 70", all_html)
+        self.assertIn("Найдено заданий: 145", all_html)
 
         modify = self.client.get("/catalog?kind=modify").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 11", modify)
+        self.assertIn("Найдено заданий: 25", modify)
 
         sakila = self.client.get("/catalog?db=sakila").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 27", sakila)
+        self.assertIn("Найдено заданий: 42", sakila)
+        cinema = self.client.get("/catalog?db=cinema").get_data(as_text=True)
+        self.assertIn("Найдено заданий: 41", cinema)
         chinook_modify = self.client.get("/catalog?db=chinook&kind=modify").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 7", chinook_modify)
+        self.assertIn("Найдено заданий: 11", chinook_modify)
 
         tagged = self.client.get("/catalog?tag=window").get_data(as_text=True)
         found = int(re.search(r"Найдено заданий: (\d+)", tagged).group(1))
         self.assertGreater(found, 0)
-        self.assertLess(found, 70)
+        self.assertLess(found, 145)
 
         literal_percent = self.query(
             "SELECT COUNT(*) FROM tasks WHERE is_active = 1 AND "
             "(instr(title, '%') > 0 OR instr(prompt, '%') > 0)"
         )[0][0]
-        self.assertLess(literal_percent, 70)
+        self.assertLess(literal_percent, 145)
         percent = self.client.get("/catalog?q=%25").get_data(as_text=True)
         self.assertIn(f"Найдено заданий: {literal_percent}", percent)
 
@@ -556,7 +558,7 @@ class SqlLogAndCatalogTests(AppTestCase):
         solved = self.client.get("/catalog?status=solved").get_data(as_text=True)
         self.assertIn("Найдено заданий: 1", solved)
         unsolved = self.client.get("/catalog?status=unsolved").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 69", unsolved)
+        self.assertIn("Найдено заданий: 144", unsolved)
 
     def test_task_page_shows_tags_solved_banner_and_reload_attempt(self):
         self.solve_brazil()
@@ -605,7 +607,7 @@ class MigrationTests(unittest.TestCase):
                 ).fetchall()
                 self.assertEqual([row[0] for row in solved], [2])
                 self.assertEqual(connection.execute(
-                    "SELECT COUNT(*) FROM tasks WHERE is_active = 1").fetchone()[0], 70)
+                    "SELECT COUNT(*) FROM tasks WHERE is_active = 1").fetchone()[0], 145)
                 self.assertEqual(connection.execute(
                     "SELECT COUNT(*) FROM topics WHERE dataset_id IS NULL").fetchone()[0], 0)
 

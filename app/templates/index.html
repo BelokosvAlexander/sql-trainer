@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}SQL BOOTCAMP — бесплатная практика SQL на двух учебных базах{% endblock %}
+{% block title %}SQL BOOTCAMP — бесплатная практика SQL на трёх учебных базах{% endblock %}
 
-{% block meta_description %}SQL BOOTCAMP — бесплатная практика SQL: задания по SELECT, JOIN, GROUP BY, подзапросам и изменению данных на учебных базах Chinook и Sakila с автоматической проверкой.{% endblock %}
+{% block meta_description %}SQL BOOTCAMP — бесплатная практика SQL: задания по SELECT, JOIN, GROUP BY, подзапросам и изменению данных на учебных базах Chinook, Sakila и «Кинотеатр» с автоматической проверкой.{% endblock %}
 
 {% block content %}
   <section class="hero" aria-labelledby="page-title">
     <div class="hero__copy">
       <p class="eyebrow">Бесплатный интенсив по SQL</p>
       <h1 id="page-title" class="hero__title">SQL<br><span>BOOTCAMP</span></h1>
-      <p class="lead">Интенсив по языку запросов на двух учебных базах: музыкальном магазине и прокате фильмов. Пишите SQL, получайте мгновенную проверку, набирайте опыт и не прерывайте серию.</p>
+      <p class="lead">Интенсив по языку запросов на трёх учебных базах: музыкальный магазин, прокат фильмов и наша собственная сеть кинотеатров. Пишите SQL, получайте мгновенную проверку, набирайте опыт и не прерывайте серию.</p>
       <div class="hero__actions">
         {% if next_task %}
           <a class="button button--primary button--large" href="{{ url_for('main.task_detail', slug=next_task.slug) }}">{% if stats.total_attempts %}Продолжить тренировку{% else %}Начать тренировку{% endif %} →</a>

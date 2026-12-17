@@ -2,6 +2,8 @@ from .datasets import DATASETS
 from .extra_tasks import NEW_TASKS, NEW_TOPICS
 from .more_tasks import MORE_TASKS, MORE_TOPICS
 from .sakila_tasks import SAKILA_TASKS, SAKILA_TOPICS
+from .practice_tasks import PRACTICE_TASKS, PRACTICE_TOPICS
+from .cinema_tasks import CINEMA_TASKS, CINEMA_TOPICS
 from .tags import set_task_tags, sync_tag_catalog
 
 
@@ -24,7 +26,7 @@ TOPICS = [
         "Скалярные подзапросы, CTE, нумерация строк и нарастающие итоги.",
         3,
     ),
-] + NEW_TOPICS + MORE_TOPICS + SAKILA_TOPICS
+] + NEW_TOPICS + MORE_TOPICS + SAKILA_TOPICS + PRACTICE_TOPICS + CINEMA_TOPICS
 
 TASKS = [
     {
@@ -389,7 +391,7 @@ TASKS = [
         ),
         "position": 4,
     },
-] + NEW_TASKS + MORE_TASKS + SAKILA_TASKS
+] + NEW_TASKS + MORE_TASKS + SAKILA_TASKS + PRACTICE_TASKS + CINEMA_TASKS
 
 
 DIFFICULTY_BY_TOPIC = {
@@ -401,11 +403,15 @@ DIFFICULTY_BY_TOPIC = {
     "set-subqueries": 3,
     "functions": 2,
     "modify": 2,
+    "conditions": 2,
+    "windows": 3,
+    "recursion": 3,
+    "design": 2,
 }
 
 
 def topic_dataset(topic_slug: str) -> str:
-    """Учебная база темы определяется префиксом slug: sakila-… → sakila."""
+    """Учебная база темы определяется префиксом slug: sakila-… → sakila, cinema-… → cinema."""
     prefix = topic_slug.split("-", 1)[0]
     return prefix if prefix in DATASETS and prefix != topic_slug else "chinook"
 

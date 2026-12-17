@@ -11,6 +11,8 @@ from app.db import TASK_TABLES, get_app_db, get_schema_tables
 from app.extra_tasks import NEW_TASKS
 from app.sakila_tasks import SAKILA_TASKS
 from app.more_tasks import MORE_TASKS
+from app.practice_tasks import PRACTICE_TASKS
+from app.cinema_tasks import CINEMA_TASKS
 from app.seed import TASKS, TOPICS, seed_database, topic_dataset
 from app.sql_runner import run_query, run_script
 
@@ -40,7 +42,7 @@ EXPECTED_COLUMNS = {
     "monthly-running-revenue": ["Month", "InvoiceCount", "Revenue", "RunningTotal"],
 }
 EXPECTED_COLUMNS.update(
-    {task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS}
+    {task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS + PRACTICE_TASKS + CINEMA_TASKS}
 )
 
 EXPECTED_TASK_TABLES = {
@@ -58,7 +60,7 @@ EXPECTED_TASK_TABLES = {
     "monthly-running-revenue": ["invoices"],
 }
 EXPECTED_TASK_TABLES.update(
-    {task["slug"]: task["tables"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS}
+    {task["slug"]: task["tables"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS + PRACTICE_TASKS + CINEMA_TASKS}
 )
 
 
@@ -113,7 +115,7 @@ class ExpandedRegressionTests(unittest.TestCase):
 
     def test_task_tables_and_expected_columns_cover_all_tasks(self):
         task_slugs = {task["slug"] for task in TASKS}
-        self.assertEqual(len(TASKS), 70)
+        self.assertEqual(len(TASKS), 145)
         self.assertEqual(len(SAKILA_TASKS), 27)
         self.assertEqual(len(NEW_TASKS), 13)
         self.assertEqual(TASK_TABLES, EXPECTED_TASK_TABLES)
@@ -296,12 +298,12 @@ class ExpandedRegressionTests(unittest.TestCase):
             ).fetchall()
 
         self.assertEqual(actual_tasks, expected_tasks)
-        self.assertEqual(len(actual_tasks), 70)
+        self.assertEqual(len(actual_tasks), 145)
         self.assertEqual(removed[0], 0)
-        self.assertEqual(total_tasks, 71)
+        self.assertEqual(total_tasks, 146)
         self.assertEqual(
             [tuple(row) for row in topic_positions],
-            [(topic[0], topic[3]) for topic in TOPICS],
+            sorted(((topic[0], topic[3]) for topic in TOPICS), key=lambda item: item[1]),
         )
 
     def test_secret_key_rejects_empty_and_short_files(self):
@@ -360,7 +362,9 @@ class ExpandedRegressionTests(unittest.TestCase):
                 "customer-contact-cards",
             ),
             ("support-agent-revenue", "above-average-years", "contacts-union-all"),
-            ("insert-select-top-customers", "delete-tv-show-links", None),
+            ("insert-select-top-customers", "delete-tv-show-links", "invoice-size-labels"),
+            ("design-playlist-upsert", "design-invoice-country-index", None),
+            ("cinema-adult-films", None, "cinema-long-films"),
         ]
         for slug, previous, following in cases:
             with self.subTest(slug=slug):

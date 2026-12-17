@@ -7,6 +7,7 @@
     > Совет или предупреждение
     ```sql chinook        — пример, который выполняется на базе Chinook
     ```sql sakila         — пример на базе Sakila
+    ```sql cinema         — пример на базе «Кинотеатр»
     ```sql                — фрагмент без запуска (например, INSERT)
 
 Примеры с указанной базой проверяются тестом: каждый должен выполняться
@@ -474,6 +475,323 @@ UPDATE inventory SET store_id = 1 WHERE inventory_id = 2;
 COMMIT;   -- или ROLLBACK, чтобы отменить обе команды
 ```
 Сам тренажёр использует транзакции, например, при регистрации и при сохранении задания вместе с тегами. Их видно в SQL-журнале внизу страницы.
+""",
+    },
+    {
+        "slug": "conditions-nulls",
+        "title": "Условия, пропуски и операции над множествами",
+        "summary": "CASE для категорий и сводных таблиц, COALESCE и NULL, анти-соединение, INTERSECT и EXCEPT.",
+        "topics": ["conditions"],
+        "body": """
+## CASE: условие внутри запроса
+`CASE` возвращает значение в зависимости от условий и работает как цепочка «если — иначе если — иначе». Условия проверяются сверху вниз, срабатывает первое подходящее, поэтому порядок веток важен.
+```sql chinook
+SELECT CASE
+         WHEN Total < 2 THEN 'мелкий'
+         WHEN Total < 10 THEN 'средний'
+         ELSE 'крупный'
+       END AS SizeLabel,
+       COUNT(*) AS Invoices
+FROM invoices
+GROUP BY SizeLabel
+ORDER BY Invoices DESC;
+```
+> Если ни одна ветка не подошла, а `ELSE` нет, `CASE` вернёт `NULL`. Лучше всегда писать `ELSE`.
+
+## Сводная таблица через условную агрегацию
+Чтобы превратить значения в столбцы, внутрь агрегатной функции ставят `CASE`: каждая сумма считает только «свои» строки. Так строится отчёт «в разрезе» без специальных команд.
+```sql cinema
+SELECT c.name AS cinema,
+       SUM(CASE WHEN se.seat_type = 'standard' THEN 1 ELSE 0 END) AS standard,
+       SUM(CASE WHEN se.seat_type = 'vip' THEN 1 ELSE 0 END) AS vip,
+       SUM(CASE WHEN se.seat_type = 'sofa' THEN 1 ELSE 0 END) AS sofa
+FROM tickets AS t
+JOIN seats AS se ON se.seat_id = t.seat_id
+JOIN halls AS h ON h.hall_id = se.hall_id
+JOIN cinemas AS c ON c.cinema_id = h.cinema_id
+WHERE t.status = 'paid'
+GROUP BY c.cinema_id, c.name
+ORDER BY cinema;
+```
+
+## NULL и COALESCE
+`NULL` означает «значение неизвестно». Любое сравнение с ним (`=`, `<>`, `>`) даёт не «истину», а `NULL`, поэтому строка отбрасывается в `WHERE`. Агрегаты `SUM`, `AVG`, `MAX` пропускают `NULL`, а `COUNT(столбец)` их не считает — в отличие от `COUNT(*)`.
+`COALESCE(a, b, …)` возвращает первый аргумент, который не равен `NULL`. Им заменяют пропуски на понятный текст или число.
+```sql chinook
+SELECT CustomerId, FirstName, LastName,
+       COALESCE(Company, 'Частное лицо') AS CompanyName
+FROM customers
+WHERE Country = 'Canada'
+ORDER BY CustomerId;
+```
+
+## Чего нет в данных: анти-соединение
+Найти строки, у которых нет пары в другой таблице, можно двумя способами — результат одинаковый:
+- `LEFT JOIN … WHERE правая.ключ IS NULL` — после внешнего соединения у строк без пары все столбцы правой таблицы пустые;
+- `WHERE NOT EXISTS (подзапрос)` — подзапрос проверяет наличие пары для каждой строки.
+```sql cinema
+SELECT f.film_id, f.title, f.premiere_date
+FROM films AS f
+LEFT JOIN screenings AS s ON s.film_id = f.film_id
+WHERE s.screening_id IS NULL
+ORDER BY f.premiere_date;
+```
+> Не используйте `NOT IN (подзапрос)`, если в подзапросе может оказаться `NULL`: тогда условие не выполнится ни для одной строки.
+
+## INTERSECT и EXCEPT
+Как и `UNION`, эти операторы работают с результатами двух запросов с одинаковым числом столбцов и убирают повторы:
+- `INTERSECT` — строки, которые есть в обоих результатах;
+- `EXCEPT` — строки первого результата, которых нет во втором.
+```sql sakila
+SELECT a.first_name, a.last_name
+FROM actor AS a
+JOIN film_actor AS fa ON fa.actor_id = a.actor_id
+JOIN film_category AS fc ON fc.film_id = fa.film_id
+JOIN category AS c ON c.category_id = fc.category_id
+WHERE c.name = 'Music'
+INTERSECT
+SELECT a.first_name, a.last_name
+FROM actor AS a
+JOIN film_actor AS fa ON fa.actor_id = a.actor_id
+JOIN film_category AS fc ON fc.film_id = fa.film_id
+JOIN category AS c ON c.category_id = fc.category_id
+WHERE c.name = 'Horror'
+ORDER BY last_name, first_name
+LIMIT 10;
+```
+""",
+    },
+    {
+        "slug": "window-functions",
+        "title": "Оконные функции",
+        "summary": "OVER, PARTITION BY и ORDER BY в окне; RANK, DENSE_RANK и NTILE; LAG и LEAD; доли и нарастающие итоги.",
+        "topics": ["windows"],
+        "body": """
+## Окно вместо группировки
+`GROUP BY` превращает группу строк в одну. Оконная функция считает значение по набору строк — «окну», — но каждая строка остаётся в результате. Окно описывается после `OVER`:
+- `PARTITION BY` — на какие независимые группы делить строки (как `GROUP BY`, но без схлопывания);
+- `ORDER BY` — порядок строк внутри группы, важен для нумерации и накопления.
+Пустое окно `OVER ()` — это все строки результата сразу.
+```sql chinook
+SELECT BillingCountry AS Country,
+       ROUND(SUM(Total), 2) AS Revenue,
+       ROUND(100.0 * SUM(Total) / SUM(SUM(Total)) OVER (), 2) AS SharePct
+FROM invoices
+GROUP BY BillingCountry
+ORDER BY Revenue DESC
+LIMIT 5;
+```
+> Окна считаются после `WHERE`, `GROUP BY` и `HAVING`. Поэтому внутри окна можно использовать агрегаты (как `SUM(SUM(Total))` выше), а фильтровать по результату окна — только во внешнем запросе или CTE.
+
+## Нумерация и места
+- `ROW_NUMBER()` — 1, 2, 3, … без повторов, даже при одинаковых значениях;
+- `RANK()` — одинаковым значениям одинаковое место, следующее пропускается: 1, 2, 2, 4;
+- `DENSE_RANK()` — то же, но без пропусков: 1, 2, 2, 3;
+- `NTILE(n)` — делит строки на n примерно равных групп: квартили, децили.
+```sql sakila
+WITH c AS (
+    SELECT c.name, COUNT(*) AS films
+    FROM category AS c
+    JOIN film_category AS fc ON fc.category_id = c.category_id
+    GROUP BY c.category_id, c.name
+)
+SELECT name, films,
+       RANK() OVER (ORDER BY films DESC) AS rank_place,
+       DENSE_RANK() OVER (ORDER BY films DESC) AS dense_place
+FROM c
+ORDER BY films DESC, name;
+```
+
+## Топ-N в каждой группе
+Классическая задача: «три лучших в каждой категории». Нумеруем строки внутри группы через `PARTITION BY`, а затем оставляем нужные места во внешнем запросе.
+```sql cinema
+WITH sales AS (
+    SELECT h.cinema_id, s.film_id, COUNT(*) AS tickets
+    FROM tickets AS t
+    JOIN screenings AS s ON s.screening_id = t.screening_id
+    JOIN halls AS h ON h.hall_id = s.hall_id
+    WHERE t.status = 'paid'
+    GROUP BY h.cinema_id, s.film_id
+), ranked AS (
+    SELECT cinema_id, film_id, tickets,
+           DENSE_RANK() OVER (PARTITION BY cinema_id ORDER BY tickets DESC) AS place
+    FROM sales
+)
+SELECT c.name AS cinema, r.place, f.title, r.tickets
+FROM ranked AS r
+JOIN cinemas AS c ON c.cinema_id = r.cinema_id
+JOIN films AS f ON f.film_id = r.film_id
+WHERE r.place <= 3
+ORDER BY cinema, r.place;
+```
+
+## Соседние строки: LAG и LEAD
+`LAG(столбец)` берёт значение из предыдущей строки окна, `LEAD(столбец)` — из следующей. У первой (или последней) строки соседа нет — получится `NULL`. Так считают изменение «к прошлому периоду».
+```sql sakila
+WITH m AS (
+    SELECT strftime('%Y-%m', payment_date) AS month, SUM(amount) AS revenue
+    FROM payment
+    GROUP BY month
+)
+SELECT month, ROUND(revenue, 2) AS revenue,
+       ROUND(revenue - LAG(revenue) OVER (ORDER BY month), 2) AS change
+FROM m
+ORDER BY month;
+```
+
+## Нарастающий итог
+Если в окне есть `ORDER BY`, агрегат считается от первой строки до текущей: `SUM(x) OVER (ORDER BY день)` — это сумма с начала периода.
+```sql cinema
+WITH d AS (
+    SELECT date(s.starts_at) AS day, SUM(t.price) AS revenue
+    FROM tickets AS t
+    JOIN screenings AS s ON s.screening_id = t.screening_id
+    WHERE t.status = 'paid' AND s.starts_at < '2026-10-08'
+    GROUP BY day
+)
+SELECT day, revenue, SUM(revenue) OVER (ORDER BY day) AS running_total
+FROM d
+ORDER BY day;
+```
+""",
+    },
+    {
+        "slug": "recursive-cte",
+        "title": "Рекурсивные запросы и иерархии",
+        "summary": "Самосоединение, WITH RECURSIVE для деревьев подчинения, пути в иерархии и генерация календаря без пропусков.",
+        "topics": ["recursion"],
+        "body": """
+## Иерархия в одной таблице
+Структура подчинения обычно хранится в самой таблице сотрудников: у каждого есть ссылка на начальника (`ReportsTo` в Chinook, `manager_id` в «Кинотеатре»). Прямого начальника находит самосоединение — таблица соединяется сама с собой под двумя псевдонимами.
+```sql cinema
+SELECT e.employee_id, e.last_name, e.position, m.last_name AS manager
+FROM employees AS e
+LEFT JOIN employees AS m ON m.employee_id = e.manager_id
+ORDER BY e.employee_id
+LIMIT 8;
+```
+Но так видно только один уровень. Чтобы пройти всю цепочку вниз или вверх, нужен рекурсивный запрос.
+
+## Как устроен WITH RECURSIVE
+Рекурсивный CTE состоит из двух частей, соединённых `UNION ALL`:
+- **стартовая часть** — строки, с которых начинаем (например, руководитель без начальника);
+- **рекурсивная часть** — запрос, который ссылается на сам CTE и находит следующий уровень.
+SQLite повторяет рекурсивную часть, пока она возвращает новые строки. Счётчик уровня или путь удобно накапливать в отдельных столбцах.
+```sql chinook
+WITH RECURSIVE chain(EmployeeId, FullName, Level) AS (
+    SELECT EmployeeId, FirstName || ' ' || LastName, 0
+    FROM employees
+    WHERE ReportsTo IS NULL
+    UNION ALL
+    SELECT e.EmployeeId, e.FirstName || ' ' || e.LastName, c.Level + 1
+    FROM employees AS e
+    JOIN chain AS c ON e.ReportsTo = c.EmployeeId
+)
+SELECT EmployeeId, FullName, Level
+FROM chain
+ORDER BY Level, EmployeeId;
+```
+> Рекурсия обязательно должна останавливаться. В иерархии это происходит само — у сотрудников нижнего уровня нет подчинённых. В генераторах ставьте условие в `WHERE` рекурсивной части.
+
+## Путь в дереве
+Склеивая имена на каждом шаге, получаем путь от корня до сотрудника — удобно для оргструктуры.
+```sql cinema
+WITH RECURSIVE p(employee_id, path) AS (
+    SELECT employee_id, last_name FROM employees WHERE manager_id IS NULL
+    UNION ALL
+    SELECT e.employee_id, p.path || ' > ' || e.last_name
+    FROM employees AS e
+    JOIN p ON e.manager_id = p.employee_id
+)
+SELECT employee_id, path
+FROM p
+ORDER BY employee_id;
+```
+
+## Календарь без пропусков
+Если в какой-то день не было продаж, `GROUP BY` просто не покажет этот день. Рекурсивный CTE генерирует все даты подряд, а `LEFT JOIN` с данными ставит 0 в пустые дни.
+```sql sakila
+WITH RECURSIVE days(day) AS (
+    SELECT '2005-05-20'
+    UNION ALL
+    SELECT date(day, '+1 day') FROM days WHERE day < '2005-05-31'
+)
+SELECT d.day, COUNT(r.rental_id) AS rentals
+FROM days AS d
+LEFT JOIN rental AS r ON date(r.rental_date) = d.day
+GROUP BY d.day
+ORDER BY d.day;
+```
+Тем же приёмом строят ряды чисел, сетки цен и списки месяцев.
+""",
+    },
+    {
+        "slug": "schema-design",
+        "title": "Проектирование: ключи, ограничения, индексы, представления",
+        "summary": "Нормальные формы, PRIMARY KEY, FOREIGN KEY, CHECK и UNIQUE, индексы, представления, UPSERT и транзакции.",
+        "topics": ["design"],
+        "body": """
+## Нормализация в двух словах
+Цель нормализации — хранить каждый факт один раз, чтобы при изменении не пришлось править несколько мест.
+- **1НФ** — в ячейке одно значение: не «Драма, Комедия», а отдельная строка на каждый жанр.
+- **2НФ** — каждый неключевой столбец зависит от всего ключа, а не от его части. Например, в связке `film_genres (film_id, genre_id)` нет названия фильма: оно зависит только от `film_id` и лежит в `films`.
+- **3НФ** — нет зависимостей неключевых столбцов друг от друга. Город кинотеатра хранится в `cinemas`, а не повторяется в каждом зале и сеансе.
+База «Кинотеатр» в этом тренажёре спроектирована именно так: связи «многие ко многим» (фильмы и жанры) вынесены в отдельную таблицу, а справочники (жанры, уровни лояльности) — в свои таблицы.
+
+## Ключи и ограничения
+- `PRIMARY KEY` — идентификатор строки; бывает составным: `PRIMARY KEY (film_id, genre_id)`;
+- `REFERENCES таблица(столбец)` — внешний ключ: нельзя сослаться на несуществующую строку;
+- `UNIQUE` — запрет повторов, в том числе по нескольким столбцам;
+- `CHECK (условие)` — правило для значения;
+- `NOT NULL` и `DEFAULT` — обязательность и значение по умолчанию.
+Описание таблиц хранится в самой базе, в служебной таблице `sqlite_master`, — вместе со всеми ограничениями:
+```sql cinema
+SELECT name, sql
+FROM sqlite_master
+WHERE type = 'table' AND name = 'tickets';
+```
+В «Кинотеатре» ограничение `UNIQUE (screening_id, seat_id)` в таблице `tickets` гарантирует, что одно место на сеанс не продадут дважды — даже если ошибётся приложение.
+
+## Индексы
+Индекс — отсортированная копия столбцов с указателями на строки. Он ускоряет поиск, соединения и сортировку, но занимает место и замедляет вставку. Индексы ставят на внешние ключи и столбцы, по которым часто фильтруют.
+```sql
+CREATE INDEX idx_invoices_country ON invoices (BillingCountry);
+```
+Использует ли запрос индекс, показывает план выполнения:
+```sql chinook
+EXPLAIN QUERY PLAN
+SELECT * FROM invoices WHERE CustomerId = 5;
+```
+
+## Представления
+Представление (`VIEW`) — сохранённый запрос с именем. Данные в нём не хранятся, при каждом обращении запрос выполняется заново. Представления прячут сложные соединения и дают готовые «витрины» для отчётов.
+```sql
+CREATE VIEW customer_revenue AS
+SELECT CustomerId, ROUND(SUM(Total), 2) AS Revenue
+FROM invoices
+GROUP BY CustomerId;
+```
+
+## UPSERT: вставить или обновить
+Если вставка нарушает `PRIMARY KEY` или `UNIQUE`, команда падает. `ON CONFLICT` говорит, что делать вместо ошибки: пропустить строку (`DO NOTHING`) или обновить существующую (`DO UPDATE`). Псевдоним `excluded` обозначает строку, которую пытались вставить.
+```sql
+INSERT INTO reviews (film_id, customer_id, rating, created_at)
+VALUES (7, 2, 10, '2026-12-01 12:00:00')
+ON CONFLICT (film_id, customer_id) DO UPDATE SET
+    rating = excluded.rating,
+    created_at = excluded.created_at;
+```
+
+## Транзакции
+Транзакция — группа команд, которая выполняется целиком или не выполняется вовсе. Продажа нескольких мест, перевод денег, сохранение заказа с позициями — всё это делают внутри `BEGIN … COMMIT`. При ошибке или по `ROLLBACK` база возвращается к состоянию до `BEGIN`.
+```sql
+BEGIN;
+INSERT INTO tickets (screening_id, seat_id, customer_id, price, sold_at, status)
+VALUES (2314, 687, 15, 1400, '2026-11-30 20:00:00', 'paid'),
+       (2314, 688, 15, 1400, '2026-11-30 20:00:00', 'paid');
+COMMIT;
+```
+Свойства транзакций описывают аббревиатурой ACID: атомарность, согласованность, изоляция и долговечность.
 """,
     },
 ]

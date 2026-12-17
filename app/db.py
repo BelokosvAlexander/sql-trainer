@@ -10,6 +10,8 @@ from .datasets import DATASETS, DEFAULT_DATASET, get_dataset
 from .extra_tasks import NEW_TASKS
 from .more_tasks import MORE_TASKS
 from .sakila_tasks import SAKILA_TASKS
+from .practice_tasks import PRACTICE_TASKS
+from .cinema_tasks import CINEMA_TASKS
 
 
 SCHEMA_ORDER = list(DATASETS[DEFAULT_DATASET].schema_order)
@@ -31,6 +33,7 @@ TASK_TABLES = {
 TASK_TABLES.update({task["slug"]: task["tables"] for task in NEW_TASKS})
 TASK_TABLES.update({task["slug"]: task["tables"] for task in MORE_TASKS})
 TASK_TABLES.update({task["slug"]: task["tables"] for task in SAKILA_TASKS})
+TASK_TABLES.update({task["slug"]: task["tables"] for task in PRACTICE_TASKS + CINEMA_TASKS})
 
 
 SQL_LOG_LIMIT = 60
