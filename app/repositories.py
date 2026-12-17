@@ -113,7 +113,7 @@ def get_tasks_for_topic(topic_id: int, client_id: str) -> list:
 def get_task(slug: str):
     return get_app_db().execute(
         """
-        SELECT t.*, p.slug AS topic_slug, p.title AS topic_title,
+        SELECT t.*, p.slug AS topic_slug, p.title AS topic_title, p.article_id,
                d.slug AS dataset_slug, d.title AS dataset_title,
                d.subtitle AS dataset_subtitle, d.file_name AS dataset_file
         FROM tasks AS t

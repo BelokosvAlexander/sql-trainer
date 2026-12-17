@@ -4,15 +4,19 @@ from pathlib import Path
 from flask import (
     Blueprint,
     Response,
+    abort,
     current_app,
     flash,
+    g,
+    redirect,
     render_template,
     request,
     session,
     url_for,
 )
 
-from . import gamification, repositories
+from . import comments, gamification, repositories, theory
+from .auth import login_required
 from .comparison import compare_results
 from .datasets import DATASETS, get_dataset
 from .db import dataset_label, get_schema_tables
@@ -45,9 +49,14 @@ def _render_task(task, *, submitted_sql: str, result=None, check=None, reward=No
         current_app.logger.exception("Не удалось прочитать схему учебной базы")
         db_error = f"Проверьте файл data/{task['dataset_file']} и повторите попытку."
     client_id = _client_id()
+    user = g.get("user")
+    is_admin = bool(user and user["role"] == "admin")
     return render_template(
         "task.html",
         task=task,
+        comments=comments.get_comments(task["id"], include_hidden=is_admin),
+        is_admin=is_admin,
+        article=theory.get_article_by_id(task["article_id"]) if task["article_id"] else None,
         tables=tables,
         submitted_sql=submitted_sql,
         result=result,
@@ -114,7 +123,11 @@ def robots():
 @bp.get("/sitemap.xml")
 def sitemap():
     slugs = repositories.get_sitemap_slugs()
-    paths = [url_for("main.index"), url_for("main.catalog")]
+    paths = [url_for("main.index"), url_for("main.catalog"),
+             url_for("main.theory_index"), url_for("main.console")]
+    paths.extend(
+        url_for("main.theory_article", slug=row["slug"]) for row in theory.get_articles()
+    )
     for slug in DATASETS:
         paths.append(url_for("main.dataset", slug=slug))
         paths.append(url_for("main.schema", dataset=slug))
@@ -211,7 +224,8 @@ def topic(slug: str):
 
         abort(404)
     tasks = repositories.get_tasks_for_topic(topic_row["id"], _client_id())
-    return render_template("topic.html", topic=topic_row, tasks=tasks)
+    article = theory.get_article_by_id(topic_row["article_id"]) if topic_row["article_id"] else None
+    return render_template("topic.html", topic=topic_row, tasks=tasks, article=article)
 
 
 @bp.get("/tasks/<slug>")
@@ -334,3 +348,125 @@ def check_task(slug: str):
                 "level_up": player["level"] > level_before,
             }
     return _render_task(task, submitted_sql=sql, result=actual, check=check, reward=reward)
+
+
+
+# ---------------------------------------------------------------------------
+# Обсуждение заданий
+# ---------------------------------------------------------------------------
+
+@bp.post("/tasks/<slug>/comments")
+@login_required
+def add_comment(slug: str):
+    task = _task_or_404(slug)
+    try:
+        comments.add_comment(
+            task["id"],
+            g.user["id"],
+            request.form.get("body", ""),
+            spoiler=request.form.get("spoiler") == "1",
+        )
+    except comments.CommentError as error:
+        flash(str(error), "error")
+    except sqlite3.Error:
+        current_app.logger.exception("Не удалось сохранить комментарий")
+        flash("Комментарий не сохранён: служебная база временно недоступна.", "error")
+    else:
+        flash("Комментарий опубликован.", "success")
+    return redirect(url_for("main.task_detail", slug=slug) + "#discussion")
+
+
+@bp.post("/comments/<int:comment_id>/delete")
+@login_required
+def delete_comment(comment_id: int):
+    comment = comments.get_comment(comment_id)
+    if comment is None:
+        abort(404)
+    if comment["user_id"] != g.user["id"]:
+        abort(403)
+    comments.delete_comment(comment_id)
+    flash("Комментарий удалён.", "success")
+    return redirect(url_for("main.task_detail", slug=comment["task_slug"]) + "#discussion")
+
+
+# ---------------------------------------------------------------------------
+# Теория
+# ---------------------------------------------------------------------------
+
+@bp.get("/theory")
+def theory_index():
+    return render_template("theory_index.html", articles=theory.get_articles())
+
+
+@bp.get("/theory/<slug>")
+def theory_article(slug: str):
+    article = theory.get_article(slug)
+    if article is None:
+        abort(404)
+    html = theory.render_article(
+        article["body"],
+        example_url=lambda dataset, number: url_for(
+            "main.console", db=dataset, article=slug, example=number
+        ),
+    )
+    return render_template(
+        "theory_article.html",
+        article=article,
+        article_html=html,
+        topics=theory.get_article_topics(article["id"], _client_id()),
+        neighbours=theory.get_neighbours(article["position"]),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Свободная SQL-консоль
+# ---------------------------------------------------------------------------
+
+CONSOLE_EXAMPLES = {
+    "chinook": [
+        ("Первые треки", "SELECT TrackId, Name, Milliseconds\nFROM tracks\nLIMIT 10;"),
+        ("Клиенты по странам", "SELECT Country, COUNT(*) AS customers\nFROM customers\nGROUP BY Country\nORDER BY customers DESC;"),
+        ("Список таблиц", "SELECT name\nFROM sqlite_master\nWHERE type = 'table'\nORDER BY name;"),
+    ],
+    "sakila": [
+        ("Первые фильмы", "SELECT film_id, title, rating, length\nFROM film\nLIMIT 10;"),
+        ("Аренды по месяцам", "SELECT strftime('%Y-%m', rental_date) AS month, COUNT(*) AS rentals\nFROM rental\nGROUP BY month\nORDER BY month;"),
+        ("Список таблиц", "SELECT name\nFROM sqlite_master\nWHERE type = 'table'\nORDER BY name;"),
+    ],
+}
+
+
+@bp.route("/console", methods=["GET", "POST"])
+def console():
+    dataset = request.values.get("db", "chinook")
+    if dataset not in DATASETS:
+        dataset = "chinook"
+    sql = request.form.get("sql", "") if request.method == "POST" else ""
+    if request.method == "GET":
+        example = request.args.get("example", type=int)
+        article_slug = request.args.get("article", "")
+        if article_slug and example is not None:
+            article = theory.get_article(article_slug)
+            examples = theory.runnable_examples(article["body"]) if article else []
+            if 0 <= example < len(examples) and examples[example][0] == dataset:
+                sql = examples[example][1]
+        elif example is not None and 0 <= example < len(CONSOLE_EXAMPLES[dataset]):
+            sql = CONSOLE_EXAMPLES[dataset][example][1]
+    result = None
+    if request.method == "POST":
+        result = run_query(sql, log_label=dataset_label(dataset), dataset=dataset)
+    try:
+        tables = get_schema_tables(dataset=dataset)
+    except (OSError, sqlite3.Error):
+        tables = []
+    return render_template(
+        "console.html",
+        dataset=get_dataset(dataset),
+        datasets=DATASETS.values(),
+        sql=sql,
+        result=result,
+        tables=tables,
+        examples=CONSOLE_EXAMPLES[dataset],
+        noindex=request.method == "POST" or bool(request.args),
+        canonical_path=url_for("main.console"),
+    )

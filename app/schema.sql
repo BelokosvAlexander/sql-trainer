@@ -21,8 +21,26 @@ CREATE TABLE IF NOT EXISTS datasets (
     position    INTEGER NOT NULL UNIQUE
 );
 
+-- Статьи раздела «Теория». Встроенные статьи (source = 'seed') обновляются
+-- из кода, отредактированные в админ-панели получают source = 'custom'.
+CREATE TABLE IF NOT EXISTS articles (
+    id          INTEGER PRIMARY KEY,
+    slug        TEXT NOT NULL UNIQUE
+                CHECK (slug GLOB '[a-z]*' AND length(slug) BETWEEN 2 AND 60),
+    title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 3 AND 120),
+    summary     TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 300),
+    body        TEXT NOT NULL CHECK (length(body) BETWEEN 20 AND 50000),
+    position    INTEGER NOT NULL UNIQUE,
+    source      TEXT NOT NULL DEFAULT 'seed'
+                CHECK (source IN ('seed', 'custom')),
+    updated_at  TEXT NOT NULL
+                DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS topics (
     id          INTEGER PRIMARY KEY,
+    -- Статья с теорией по теме (одна статья на тему в обеих базах).
+    article_id  INTEGER REFERENCES articles(id) ON DELETE SET NULL,
     -- NULL допускается только у старых баз до миграции; триггеры ниже
     -- запрещают новые темы без учебной базы.
     dataset_id  INTEGER REFERENCES datasets(id) ON DELETE RESTRICT,
@@ -150,6 +168,19 @@ CREATE TABLE IF NOT EXISTS levels (
     min_xp  INTEGER NOT NULL UNIQUE CHECK (min_xp >= 0)
 );
 
+-- Обсуждение заданий. Писать могут только зарегистрированные пользователи;
+-- комментарий с решением прячется под спойлер, администратор может скрыть любой.
+CREATE TABLE IF NOT EXISTS task_comments (
+    id         INTEGER PRIMARY KEY,
+    task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 2 AND 2000),
+    is_spoiler INTEGER NOT NULL DEFAULT 0 CHECK (is_spoiler IN (0, 1)),
+    is_hidden  INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)),
+    created_at TEXT NOT NULL
+               DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id         INTEGER PRIMARY KEY,
     table_name TEXT NOT NULL,
@@ -163,6 +194,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
 -- ---------------------------------------------------------------------------
 -- Индексы
 -- ---------------------------------------------------------------------------
+
+CREATE INDEX IF NOT EXISTS idx_task_comments_task
+    ON task_comments(task_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_task_comments_user
+    ON task_comments(user_id, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_topics_dataset
     ON topics(dataset_id, position);
@@ -284,6 +321,38 @@ WHEN OLD.task_id IS NOT NEW.task_id
   OR OLD.created_at IS NOT NEW.created_at
 BEGIN
     SELECT RAISE(ABORT, 'История попыток не редактируется');
+END;
+
+-- Скрытие и удаление комментариев попадают в журнал изменений.
+DROP TRIGGER IF EXISTS trg_comments_audit_hide;
+CREATE TRIGGER trg_comments_audit_hide
+AFTER UPDATE OF is_hidden ON task_comments
+WHEN OLD.is_hidden IS NOT NEW.is_hidden
+BEGIN
+    INSERT INTO audit_log (table_name, record_id, action, details)
+    VALUES ('task_comments', NEW.id, 'update',
+            CASE NEW.is_hidden WHEN 1 THEN 'Комментарий скрыт' ELSE 'Комментарий снова показан' END
+            || ' (задание ' || (SELECT slug FROM tasks WHERE id = NEW.task_id) || ')');
+END;
+
+DROP TRIGGER IF EXISTS trg_comments_audit_delete;
+CREATE TRIGGER trg_comments_audit_delete
+AFTER DELETE ON task_comments
+BEGIN
+    INSERT INTO audit_log (table_name, record_id, action, details)
+    VALUES ('task_comments', OLD.id, 'delete',
+            'Комментарий удалён (задание '
+            || COALESCE((SELECT slug FROM tasks WHERE id = OLD.task_id), '?') || ')');
+END;
+
+-- Дата изменения статьи обновляется автоматически.
+DROP TRIGGER IF EXISTS trg_articles_touch;
+CREATE TRIGGER trg_articles_touch
+AFTER UPDATE OF title, summary, body ON articles
+BEGIN
+    UPDATE articles
+    SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    WHERE id = NEW.id;
 END;
 
 -- Каждая тема относится к одной учебной базе.

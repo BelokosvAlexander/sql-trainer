@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Теория SQL — SQL BOOTCAMP{% endblock %}
+
+{% block meta_description %}Короткие статьи по SQL к каждой теме SQL BOOTCAMP: SELECT, JOIN и GROUP BY, подзапросы и оконные функции, строки и даты, UNION и EXISTS, изменение данных.{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    <p class="eyebrow">База знаний</p>
+    <h1>Теория SQL</h1>
+    <p class="lead">По статье на каждую тему курса. Примеры выполняются на учебных базах — любой можно открыть в консоли и изменить.</p>
+  </header>
+
+  {% if articles %}
+    <ol class="theory-grid">
+      {% for article in articles %}
+        <li class="card theory-card">
+          <span class="sequence">Глава {{ loop.index }}</span>
+          <h2><a href="{{ url_for('main.theory_article', slug=article.slug) }}">{{ article.title }}</a></h2>
+          <p>{{ article.summary }}</p>
+          <p class="muted small">{% if article.task_count %}Практика: {{ article.task_count }} заданий{% else %}Без привязанных заданий{% endif %}</p>
+          <a class="text-link" href="{{ url_for('main.theory_article', slug=article.slug) }}" aria-label="Читать «{{ article.title }}»">Читать<span aria-hidden="true"> →</span></a>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <div class="empty-state"><h2>Статей пока нет</h2></div>
+  {% endif %}
+{% endblock %}

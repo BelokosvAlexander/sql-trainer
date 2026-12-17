@@ -47,6 +47,8 @@
         <a href="{{ url_for('main.index') }}"{% if request.endpoint in ['main.index', 'main.dataset', 'main.topic'] %} aria-current="page"{% endif %}>Базы</a>
         <a href="{{ url_for('main.catalog') }}"{% if request.endpoint == 'main.catalog' %} aria-current="page"{% endif %}>Все задания</a>
         <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схемы</a>
+        <a href="{{ url_for('main.theory_index') }}"{% if request.endpoint in ['main.theory_index', 'main.theory_article'] %} aria-current="page"{% endif %}>Теория</a>
+        <a href="{{ url_for('main.console') }}"{% if request.endpoint == 'main.console' %} aria-current="page"{% endif %}>Консоль</a>
         <a href="{{ url_for('main.attempts') }}"{% if request.endpoint == 'main.attempts' %} aria-current="page"{% endif %}>История</a>
         {% if current_user and current_user.role == 'admin' %}
           <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Админка</a>
@@ -134,6 +136,8 @@
         <a href="{{ url_for('main.catalog') }}">Все задания</a>
         <a href="{{ url_for('main.schema') }}">Схема Chinook</a>
         <a href="{{ url_for('main.schema', dataset='sakila') }}">Схема Sakila</a>
+        <a href="{{ url_for('main.theory_index') }}">Теория</a>
+        <a href="{{ url_for('main.console') }}">SQL-консоль</a>
         <a href="{{ url_for('main.progress') }}">Мой прогресс</a>
       </nav>
     </div>

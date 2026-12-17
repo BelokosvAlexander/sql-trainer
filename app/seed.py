@@ -420,9 +420,12 @@ def task_difficulty(task: dict) -> int:
 def seed_database(connection) -> None:
     from .gamification import sync_levels
 
+    from .theory import sync_articles
+
     sync_levels(connection)
     _seed_datasets(connection)
     _seed_catalog(connection)
+    sync_articles(connection)
 
 
 def _seed_datasets(connection) -> None:

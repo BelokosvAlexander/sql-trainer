@@ -138,6 +138,11 @@ def init_app_db() -> None:
 MIGRATION_COLUMNS = [
     (
         "topics",
+        "article_id",
+        "INTEGER REFERENCES articles(id) ON DELETE SET NULL",
+    ),
+    (
+        "topics",
         "dataset_id",
         "INTEGER REFERENCES datasets(id) ON DELETE RESTRICT",
     ),

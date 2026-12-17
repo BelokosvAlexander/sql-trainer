@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Комментарии — админ-панель{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.comment_list') }}
+  <header class="page-header">
+    <p class="eyebrow">Модерация</p>
+    <h1>Комментарии</h1>
+    <p class="muted">Последние 100 комментариев. Скрытый комментарий видят только администраторы; скрытие записывается в журнал изменений.</p>
+  </header>
+  {% if comments %}
+    <div class="result-scroll" role="region" aria-label="Комментарии" tabindex="0">
+      <table class="result-table admin-table">
+        <thead><tr><th scope="col">Когда</th><th scope="col">Автор</th><th scope="col">Задание</th><th scope="col">Текст</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {% for comment in comments %}
+            <tr>
+              <td>{{ comment.created_at[:16]|replace('T', ' ') }}</td>
+              <td>{{ comment.author }}<div class="muted small">{{ comment.author_email }}</div></td>
+              <td><a href="{{ url_for('main.task_detail', slug=comment.task_slug) }}#comment-{{ comment.id }}">{{ comment.task_title }}</a></td>
+              <td class="comment__body">{{ comment.body|truncate(200, true, '…') }}{% if comment.is_spoiler %} <span class="status status--neutral">спойлер</span>{% endif %}{% if comment.is_hidden %} <span class="status status--incorrect">скрыт</span>{% endif %}</td>
+              <td>
+                <form method="post" action="{{ url_for('admin.comment_toggle', comment_id=comment.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="link-button" type="submit">{% if comment.is_hidden %}Показать{% else %}Скрыть{% endif %}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Комментариев пока нет.</p>
+  {% endif %}
+{% endblock %}

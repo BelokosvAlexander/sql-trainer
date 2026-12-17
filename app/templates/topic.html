@@ -18,6 +18,7 @@
     <h1>{{ topic.title }}</h1>
     <p class="lead">{{ topic.description }}</p>
     <p class="muted">Заданий в теме: {{ tasks|length }}</p>
+    {% if article %}<p><a class="button button--ghost" href="{{ url_for('main.theory_article', slug=article.slug) }}">Теория: {{ article.title }} →</a></p>{% endif %}
   </header>
 
   {% if tasks %}

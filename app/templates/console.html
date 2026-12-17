@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import data_table %}
+
+{% block title %}SQL-консоль {{ dataset.title }} — SQL BOOTCAMP{% endblock %}
+
+{% block meta_description %}Свободная SQL-консоль: пишите любые SELECT-запросы к учебным базам Chinook и Sakila без задания и проверки.{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    <p class="eyebrow">Свободная практика</p>
+    <h1>SQL-консоль</h1>
+    <p class="lead">Пишите любые запросы на чтение к учебной базе — без задания и проверки. База открыта только на чтение; INSERT, UPDATE и DELETE тренируются в темах «Изменение данных».</p>
+    <nav class="segmented" aria-label="Выбор учебной базы">
+      {% for item in datasets %}
+        <a href="{{ url_for('main.console', db=item.slug) }}"{% if item.slug == dataset.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+
+  <div class="task-layout">
+    <div class="task-workspace">
+      <nav class="tag-cloud" aria-label="Готовые примеры">
+        {% for title, _sql in examples %}<a class="tag" href="{{ url_for('main.console', db=dataset.slug, example=loop.index0) }}">{{ title }}</a>{% endfor %}
+      </nav>
+      <form method="post" action="{{ url_for('main.console') }}" class="panel stack-form editor-panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="db" value="{{ dataset.slug }}">
+        <label class="field-label" for="sql">Запрос к <code>{{ dataset.file_name }}</code></label>
+        <textarea class="sql-input" id="sql" name="sql" rows="12" required maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" placeholder="SELECT * FROM ...">{{ sql }}</textarea>
+        <div class="form-actions"><button class="button button--primary" type="submit">Выполнить</button></div>
+      </form>
+
+      {% if result %}
+        <section class="panel result-panel" aria-labelledby="console-result-title">
+          <h2 id="console-result-title">Результат</h2>
+          {% if result.error_message %}
+            <div class="query-message {% if result.result_overflow %}query-message--warning{% else %}query-message--error{% endif %}" role="alert"><p>{{ result.error_message }}</p></div>
+          {% endif %}
+          {% if result.columns and result.status == 'ok' %}{{ data_table(result.columns, result.display_rows, caption='Результат запроса') }}{% endif %}
+          {% if result.row_count > result.display_rows|length %}
+            <p class="query-message query-message--warning">Показаны первые {{ result.display_rows|length }} из {{ result.row_count }} строк.</p>
+          {% endif %}
+          <dl class="result-meta"><div><dt>Строк</dt><dd>{{ result.row_count }}</dd></div><div><dt>Время</dt><dd>{{ result.duration_ms }} мс</dd></div></dl>
+        </section>
+      {% endif %}
+    </div>
+
+    <aside class="task-sidebar" aria-labelledby="console-schema-title">
+      <section class="panel schema-summary">
+        <p class="eyebrow">Справочник</p>
+        <h2 id="console-schema-title">Таблицы {{ dataset.title }}</h2>
+        <div class="schema-details-list">
+          {% for table in tables %}
+            <details class="schema-details">
+              <summary><code>{{ table.name }}</code> <span class="muted small">{{ table.row_count }} строк</span></summary>
+              <p class="console-columns">{% for column in table.columns %}<code>{{ column.name }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+            </details>
+          {% endfor %}
+        </div>
+        <a class="text-link" href="{{ url_for('main.schema', dataset=dataset.slug) }}">Полная схема<span aria-hidden="true"> →</span></a>
+      </section>
+    </aside>
+  </div>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Админ-панель: задания, темы, группы, пользователи, журнал и консоль."""
+"""Админ-панель: задания, темы, статьи, комментарии, группы, пользователи, журнал и консоль."""
 
 import re
 import sqlite3
@@ -15,7 +15,7 @@ from flask import (
 )
 
 from .datasets import DATASETS
-from . import accounts, catalog_admin
+from . import accounts, catalog_admin, comments, theory
 from .accounts import AccountError
 from .auth import role_required
 from .sql_runner import run_app_query
@@ -242,6 +242,74 @@ def topics():
 
 
 # ---------------------------------------------------------------------- группы
+
+# ------------------------------------------------------------- статьи теории
+
+@bp.get("/articles")
+@role_required(*STAFF)
+def articles():
+    return render_template(
+        "admin/articles.html", articles=theory.get_articles(), noindex=True
+    )
+
+
+@bp.route("/articles/<slug>/edit", methods=["GET", "POST"])
+@role_required(*STAFF)
+def article_edit(slug: str):
+    article = theory.get_article(slug)
+    if article is None:
+        abort(404)
+    form = {
+        "title": article["title"],
+        "summary": article["summary"],
+        "body": article["body"],
+    }
+    errors = []
+    if request.method == "POST":
+        form = {key: request.form.get(key, "").strip() for key in form}
+        if not 3 <= len(form["title"]) <= 120:
+            errors.append("Заголовок — от 3 до 120 символов.")
+        if len(form["summary"]) > 300:
+            errors.append("Краткое описание — не длиннее 300 символов.")
+        if not 20 <= len(form["body"]) <= 50000:
+            errors.append("Текст статьи — от 20 до 50 000 символов.")
+        if not errors:
+            theory.update_article(article["id"], form["title"], form["summary"], form["body"])
+            flash("Статья сохранена. Встроенный текст из кода больше её не перезапишет.", "success")
+            return redirect(url_for("main.theory_article", slug=slug))
+    return render_template(
+        "admin/article_form.html",
+        article=article,
+        form=form,
+        errors=errors,
+        preview=theory.render_article(form["body"]),
+        noindex=True,
+    )
+
+
+# ---------------------------------------------------------------- комментарии
+
+@bp.get("/comments")
+@role_required(*STAFF)
+def comment_list():
+    return render_template(
+        "admin/comments.html", comments=comments.get_recent_comments(), noindex=True
+    )
+
+
+@bp.post("/comments/<int:comment_id>/toggle")
+@role_required(*STAFF)
+def comment_toggle(comment_id: int):
+    comment = comments.get_comment(comment_id)
+    if comment is None:
+        abort(404)
+    comments.set_hidden(comment_id, not comment["is_hidden"])
+    flash("Комментарий скрыт." if not comment["is_hidden"] else "Комментарий снова виден.", "success")
+    target = request.form.get("next")
+    if target == "task":
+        return redirect(url_for("main.task_detail", slug=comment["task_slug"]) + "#discussion")
+    return redirect(url_for("admin.comment_list"))
+
 
 @bp.route("/groups", methods=["GET", "POST"])
 @role_required(*STAFF)

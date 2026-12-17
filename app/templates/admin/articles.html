@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import admin_nav %}
+{% block title %}Теория — админ-панель{% endblock %}
+{% block content %}
+  {{ admin_nav('admin.articles') }}
+  <header class="page-header">
+    <p class="eyebrow">Контент</p>
+    <h1>Статьи теории</h1>
+    <p class="muted">Встроенные статьи обновляются из кода. После правки здесь статья становится «своей» и больше не перезаписывается.</p>
+  </header>
+  <div class="result-scroll" role="region" aria-label="Список статей" tabindex="0">
+    <table class="result-table admin-table">
+      <thead><tr><th scope="col">№</th><th scope="col">Статья</th><th scope="col">Заданий по теме</th><th scope="col">Источник</th><th scope="col">Изменена</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {% for article in articles %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><a href="{{ url_for('main.theory_article', slug=article.slug) }}">{{ article.title }}</a><div class="muted small"><code>{{ article.slug }}</code></div></td>
+            <td>{{ article.task_count }}</td>
+            <td>{{ 'своя' if article.source == 'custom' else 'встроенная' }}</td>
+            <td>{{ article.updated_at[:16]|replace('T', ' ') }}</td>
+            <td><a href="{{ url_for('admin.article_edit', slug=article.slug) }}">Редактировать</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
