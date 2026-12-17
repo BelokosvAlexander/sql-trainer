@@ -131,6 +131,43 @@ git pull && .venv/bin/pip install -r requirements.txt
 
 После успешного выполнения команд откройте **Web → Reload**. Без Reload работающий процесс может продолжить использовать старый код.
 
+### 4.1. Автообновление после каждого push (настраивается один раз)
+
+После настройки любой push в `main` сам обновляет сайт: GitHub отправляет подписанный запрос на `/deploy/github`, сервер делает `git pull --ff-only`, при изменении `requirements.txt` ставит зависимости и обновляет дату WSGI-файла — это то же самое, что **Reload**. Делать это должен владелец аккаунта PythonAnywhere и репозитория.
+
+1. Сначала обычным способом (раздел 4) обновите сайт до версии, в которой есть автообновление.
+2. В Bash console сгенерируйте секрет:
+
+   ```bash
+   /home/USERNAME/sql-trainer/.venv/bin/python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+3. В **WSGI configuration file** (вкладка **Web**) добавьте строку рядом с остальными `os.environ`, до `from wsgi import application`, и нажмите **Reload**:
+
+   ```python
+   os.environ["DEPLOY_WEBHOOK_SECRET"] = "ВСТАВЬТЕ_СЕКРЕТ"
+   ```
+
+4. На GitHub: репозиторий → **Settings → Webhooks → Add webhook**:
+
+   | Поле | Значение |
+   |---|---|
+   | Payload URL | `https://USERNAME.pythonanywhere.com/deploy/github` |
+   | Content type | `application/json` |
+   | Secret | тот же секрет, что в WSGI-файле |
+   | Which events | **Just the push event** |
+   | Active | включено |
+
+5. После сохранения GitHub сразу шлёт тестовый `ping`. В **Recent Deliveries** у него должен быть ответ **200** с текстом `pong: webhook настроен верно.`
+
+Готово. Результат каждого обновления виден в **Recent Deliveries** (ответ сервера с выводом `git pull`) и в файле `instance/deploy.log` на сервере.
+
+- Без `DEPLOY_WEBHOOK_SECRET` адрес `/deploy/github` отвечает 404 — автообновление выключено.
+- Запросы без верной подписи отклоняются (403), обрабатывается только push в `main` (другая ветка — `DEPLOY_BRANCH`).
+- Если на сервере кто-то правил файлы вручную и `git pull` не проходит, сайт не трогается, а GitHub покажет ответ 500 с текстом ошибки — тогда обновите вручную по разделу 4.
+- WSGI-файл по умолчанию `/var/www/<домен с _ вместо точек>_wsgi.py`; другой путь задаётся `DEPLOY_WSGI_FILE`.
+- Секрет не публикуйте и не коммитьте; при утечке сгенерируйте новый и замените в обоих местах.
+
 ## 5. Резервные копии
 
 Перед обновлениями и изменением данных сохраняйте из каталога `/home/USERNAME/sql-trainer/instance/`:

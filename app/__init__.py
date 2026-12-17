@@ -112,9 +112,16 @@ def create_app(test_config=None) -> Flask:
         PUBLIC_BASE_URL=os.environ.get(
             "PUBLIC_BASE_URL", "https://belalevale.pythonanywhere.com"
         ).rstrip("/"),
+        DEPLOY_WEBHOOK_SECRET=os.environ.get("DEPLOY_WEBHOOK_SECRET", "").strip(),
+        DEPLOY_BRANCH=os.environ.get("DEPLOY_BRANCH", "main").strip() or "main",
+        DEPLOY_WSGI_FILE=os.environ.get("DEPLOY_WSGI_FILE", "").strip(),
     )
     if test_config:
         app.config.update(test_config)
+    if not app.config["DEPLOY_WSGI_FILE"]:
+        from .deploy import default_wsgi_file
+
+        app.config["DEPLOY_WSGI_FILE"] = default_wsgi_file(app.config["PUBLIC_BASE_URL"])
 
     if app.config["TRUST_PROXY_HEADERS"]:
         app.wsgi_app = ProxyFix(
@@ -134,6 +141,8 @@ def create_app(test_config=None) -> Flask:
 
     @app.before_request
     def protect_session_and_forms():
+        if request.endpoint == "deploy.github":
+            return None  # webhook GitHub защищён подписью, а не CSRF и сессией
         session.permanent = True
         if "client_id" not in session:
             session["client_id"] = secrets.token_urlsafe(24)
@@ -199,6 +208,7 @@ def create_app(test_config=None) -> Flask:
         }
 
     from .admin import bp as admin_bp
+    from .deploy import bp as deploy_bp
     from .auth import bp as auth_bp
     from .reports import bp as reports_bp
     from .routes import bp
@@ -207,6 +217,7 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(deploy_bp)
 
     @app.cli.command("set-role")
     @click.argument("email")
