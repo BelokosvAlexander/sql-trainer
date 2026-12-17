@@ -2,18 +2,19 @@
 
 {% block title %}{{ topic.title }} — SQL BOOTCAMP{% endblock %}
 
-{% block meta_description %}{{ topic.description }} Выполняйте запросы на базе Chinook и проверяйте решения.{% endblock %}
+{% block meta_description %}{{ topic.description }} Выполняйте запросы на базе {{ topic.dataset_title }} и проверяйте решения.{% endblock %}
 
 {% block content %}
   <nav class="breadcrumbs" aria-label="Хлебные крошки">
     <ol>
-      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
+      <li><a href="{{ url_for('main.index') }}">Базы</a></li>
+      <li><a href="{{ url_for('main.dataset', slug=topic.dataset_slug) }}">{{ topic.dataset_title }}</a></li>
       <li aria-current="page">{{ topic.title }}</li>
     </ol>
   </nav>
 
   <header class="page-header">
-    <p class="eyebrow">Учебная тема</p>
+    <p class="eyebrow">Учебная тема · база {{ topic.dataset_title }}</p>
     <h1>{{ topic.title }}</h1>
     <p class="lead">{{ topic.description }}</p>
     <p class="muted">Заданий в теме: {{ tasks|length }}</p>

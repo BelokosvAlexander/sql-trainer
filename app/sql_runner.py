@@ -3,7 +3,7 @@ import time
 
 from flask import current_app
 
-from .db import connect_app_readonly, connect_chinook, log_sql
+from .db import connect_app_readonly, connect_dataset, log_sql
 from .models import QueryResult
 
 
@@ -106,9 +106,9 @@ def _sqlite_error_result(error: sqlite3.Error, started: float) -> QueryResult:
     )
 
 
-def _sandbox_copy() -> sqlite3.Connection:
-    """Копия Chinook в памяти: исходный файл открывается только на чтение."""
-    source = connect_chinook()
+def _sandbox_copy(dataset: str | None = None) -> sqlite3.Connection:
+    """Копия учебной базы в памяти: исходный файл открывается только на чтение."""
+    source = connect_dataset(dataset)
     try:
         sandbox = sqlite3.connect(":memory:")
         source.backup(sandbox)
@@ -127,6 +127,7 @@ def run_script(
     row_limit: int | None = None,
     *,
     log_label: str | None = None,
+    dataset: str | None = None,
 ) -> QueryResult:
     """Выполняет скрипт (INSERT, UPDATE, CREATE TABLE …) на временной копии
     базы и возвращает результат проверочного запроса check_sql — состояние
@@ -148,7 +149,7 @@ def run_script(
 
     connection = None
     try:
-        connection = _sandbox_copy()
+        connection = _sandbox_copy(dataset)
         if hasattr(connection, "setlimit"):
             connection.setlimit(
                 sqlite3.SQLITE_LIMIT_LENGTH,
@@ -202,7 +203,7 @@ def run_script(
     except OSError:
         return QueryResult(
             status="sql_error",
-            error_message="Учебная база Chinook недоступна. Проверьте файл data/chinook.db.",
+            error_message="Учебная база недоступна. Проверьте файлы в папке data/.",
             duration_ms=_elapsed(started),
         )
     except sqlite3.Error as error:
@@ -272,6 +273,7 @@ def run_query(
     *,
     log_label: str | None = None,
     connect=None,
+    dataset: str | None = None,
 ) -> QueryResult:
     started = time.perf_counter()
     limit = min(
@@ -290,7 +292,7 @@ def run_query(
 
     connection = None
     try:
-        connection = (connect or connect_chinook)()
+        connection = connect() if connect else connect_dataset(dataset)
         if hasattr(connection, "setlimit"):
             connection.setlimit(
                 sqlite3.SQLITE_LIMIT_LENGTH,
@@ -373,7 +375,7 @@ def run_query(
     except OSError:
         return QueryResult(
             status="sql_error",
-            error_message="Учебная база Chinook недоступна. Проверьте файл data/chinook.db.",
+            error_message="Учебная база недоступна. Проверьте файлы в папке data/.",
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
     except sqlite3.Error as error:

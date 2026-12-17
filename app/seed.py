@@ -1,5 +1,7 @@
+from .datasets import DATASETS
 from .extra_tasks import NEW_TASKS, NEW_TOPICS
 from .more_tasks import MORE_TASKS, MORE_TOPICS
+from .sakila_tasks import SAKILA_TASKS, SAKILA_TOPICS
 from .tags import set_task_tags, sync_tag_catalog
 
 
@@ -22,7 +24,7 @@ TOPICS = [
         "Скалярные подзапросы, CTE, нумерация строк и нарастающие итоги.",
         3,
     ),
-] + NEW_TOPICS + MORE_TOPICS
+] + NEW_TOPICS + MORE_TOPICS + SAKILA_TOPICS
 
 TASKS = [
     {
@@ -319,7 +321,7 @@ TASKS = [
             "Для каждого жанра выведите не более трёх самых длинных треков. "
             "При равной длительности раньше идёт меньший TrackId. Столбцы: GenreId, "
             "GenreName, TrackId, TrackName, Milliseconds, DurationRank. Сортировка: "
-            "жанр, позиция, TrackId по возрастанию."
+            "GenreName, затем DurationRank и TrackId по возрастанию."
         ),
         "hint": (
             "ROW_NUMBER() с PARTITION BY GenreId начинает нумерацию заново для "
@@ -387,7 +389,7 @@ TASKS = [
         ),
         "position": 4,
     },
-] + NEW_TASKS + MORE_TASKS
+] + NEW_TASKS + MORE_TASKS + SAKILA_TASKS
 
 
 DIFFICULTY_BY_TOPIC = {
@@ -402,11 +404,49 @@ DIFFICULTY_BY_TOPIC = {
 }
 
 
+def topic_dataset(topic_slug: str) -> str:
+    """Учебная база темы определяется префиксом slug: sakila-… → sakila."""
+    prefix = topic_slug.split("-", 1)[0]
+    return prefix if prefix in DATASETS and prefix != topic_slug else "chinook"
+
+
+def task_difficulty(task: dict) -> int:
+    topic = task["topic"]
+    if topic_dataset(topic) != "chinook":
+        topic = topic.split("-", 1)[1]
+    return task.get("difficulty", DIFFICULTY_BY_TOPIC[topic])
+
+
 def seed_database(connection) -> None:
     from .gamification import sync_levels
 
     sync_levels(connection)
+    _seed_datasets(connection)
     _seed_catalog(connection)
+
+
+def _seed_datasets(connection) -> None:
+    connection.execute("UPDATE datasets SET position = -1000 - id")
+    for item in DATASETS.values():
+        connection.execute(
+            """
+            INSERT INTO datasets (slug, title, subtitle, description, file_name, position)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(slug) DO UPDATE SET
+                title = excluded.title,
+                subtitle = excluded.subtitle,
+                description = excluded.description,
+                file_name = excluded.file_name,
+                position = excluded.position
+            """,
+            (item.slug, item.title, item.subtitle, item.description,
+             item.file_name, item.position),
+        )
+    # Темы, созданные до появления нескольких баз, относятся к Chinook.
+    connection.execute(
+        "UPDATE topics SET dataset_id = (SELECT id FROM datasets WHERE slug = 'chinook') "
+        "WHERE dataset_id IS NULL"
+    )
 
 
 def _seed_catalog(connection) -> None:
@@ -426,15 +466,16 @@ def _seed_catalog(connection) -> None:
     for slug, title, description, position in TOPICS:
         connection.execute(
             """
-            INSERT INTO topics (slug, title, description, position, source)
-            VALUES (?, ?, ?, ?, 'seed')
+            INSERT INTO topics (dataset_id, slug, title, description, position, source)
+            VALUES ((SELECT id FROM datasets WHERE slug = ?), ?, ?, ?, ?, 'seed')
             ON CONFLICT(slug) DO UPDATE SET
+                dataset_id = excluded.dataset_id,
                 title = excluded.title,
                 description = excluded.description,
                 position = excluded.position
             WHERE topics.source = 'seed'
             """,
-            (slug, title, description, position),
+            (topic_dataset(slug), slug, title, description, position),
         )
     sync_tag_catalog(connection)
     for task in TASKS:
@@ -471,7 +512,7 @@ def _seed_catalog(connection) -> None:
                 task["title"],
                 task["prompt"],
                 task["hint"],
-                DIFFICULTY_BY_TOPIC[task["topic"]],
+                task_difficulty(task),
                 task["starter"],
                 task["solution"],
                 int(task.get("order_matters", True)),

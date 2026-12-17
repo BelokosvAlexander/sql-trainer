@@ -434,7 +434,9 @@ class AdminCatalogTests(AppTestCase):
                 self.assertIn("Рейтинг студентов", html)
                 self.assertIn("RANK() OVER", html)
                 self.assertIn("Иван Петров", html)
-                self.assertEqual(html.count('class="panel report"'), 9)
+                self.assertEqual(html.count('class="panel report"'), 10)
+                self.assertIn("Сравнение учебных баз", html)
+                self.assertIn("Прокат фильмов", html)
 
     def test_console_is_read_only_and_admin_only(self):
         self.make_staff()
@@ -460,13 +462,14 @@ class SandboxTests(AppTestCase):
                 self.assertIn("Изменено строк", html)
 
     def test_sandbox_does_not_touch_real_database_between_runs(self):
-        self.post("/tasks/insert-genre/run", {"sql": "INSERT INTO genres (Name) VALUES ('X1');"})
+        marker = "Sandbox Marker Genre"
+        self.post("/tasks/insert-genre/run", {"sql": f"INSERT INTO genres (Name) VALUES ('{marker}');"})
         html = self.post("/tasks/insert-genre/run", {"sql": "SELECT 1;"}).get_data(as_text=True)
-        self.assertNotIn("X1", html)
+        self.assertNotIn(marker, html)
         connection = sqlite3.connect(CHINOOK_DATABASE.as_uri() + "?mode=ro", uri=True)
         try:
             self.assertEqual(connection.execute(
-                "SELECT COUNT(*) FROM genres WHERE Name = 'X1'").fetchone()[0], 0)
+                "SELECT COUNT(*) FROM genres WHERE Name = ?", (marker,)).fetchone()[0], 0)
         finally:
             connection.close()
 
@@ -526,21 +529,26 @@ class SqlLogAndCatalogTests(AppTestCase):
 
     def test_catalog_filters_by_tag_status_kind_and_escapes_like(self):
         all_html = self.client.get("/catalog").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 43", all_html)
+        self.assertIn("Найдено заданий: 70", all_html)
 
         modify = self.client.get("/catalog?kind=modify").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 7", modify)
+        self.assertIn("Найдено заданий: 11", modify)
+
+        sakila = self.client.get("/catalog?db=sakila").get_data(as_text=True)
+        self.assertIn("Найдено заданий: 27", sakila)
+        chinook_modify = self.client.get("/catalog?db=chinook&kind=modify").get_data(as_text=True)
+        self.assertIn("Найдено заданий: 7", chinook_modify)
 
         tagged = self.client.get("/catalog?tag=window").get_data(as_text=True)
         found = int(re.search(r"Найдено заданий: (\d+)", tagged).group(1))
         self.assertGreater(found, 0)
-        self.assertLess(found, 43)
+        self.assertLess(found, 70)
 
         literal_percent = self.query(
             "SELECT COUNT(*) FROM tasks WHERE is_active = 1 AND "
             "(instr(title, '%') > 0 OR instr(prompt, '%') > 0)"
         )[0][0]
-        self.assertLess(literal_percent, 43)
+        self.assertLess(literal_percent, 70)
         percent = self.client.get("/catalog?q=%25").get_data(as_text=True)
         self.assertIn(f"Найдено заданий: {literal_percent}", percent)
 
@@ -548,7 +556,7 @@ class SqlLogAndCatalogTests(AppTestCase):
         solved = self.client.get("/catalog?status=solved").get_data(as_text=True)
         self.assertIn("Найдено заданий: 1", solved)
         unsolved = self.client.get("/catalog?status=unsolved").get_data(as_text=True)
-        self.assertIn("Найдено заданий: 42", unsolved)
+        self.assertIn("Найдено заданий: 69", unsolved)
 
     def test_task_page_shows_tags_solved_banner_and_reload_attempt(self):
         self.solve_brazil()
@@ -597,7 +605,9 @@ class MigrationTests(unittest.TestCase):
                 ).fetchall()
                 self.assertEqual([row[0] for row in solved], [2])
                 self.assertEqual(connection.execute(
-                    "SELECT COUNT(*) FROM tasks WHERE is_active = 1").fetchone()[0], 43)
+                    "SELECT COUNT(*) FROM tasks WHERE is_active = 1").fetchone()[0], 70)
+                self.assertEqual(connection.execute(
+                    "SELECT COUNT(*) FROM topics WHERE dataset_id IS NULL").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

@@ -1,26 +1,32 @@
 {% extends "base.html" %}
 
-{% block title %}Схема базы — SQL BOOTCAMP{% endblock %}
+{% block title %}Схема {{ info.title }} — SQL BOOTCAMP{% endblock %}
 
-{% block meta_description %}Схема учебной базы Chinook для SQL BOOTCAMP: таблицы, поля, типы данных, первичные и внешние ключи, количество строк.{% endblock %}
+{% block meta_description %}Схема учебной базы {{ info.title }} ({{ info.subtitle|lower }}) для SQL BOOTCAMP: таблицы, поля, типы данных, первичные и внешние ключи, количество строк.{% endblock %}
 
 {% block content %}
   <nav class="breadcrumbs" aria-label="Хлебные крошки">
     <ol>
-      <li><a href="{{ url_for('main.index') }}">Темы</a></li>
-      <li aria-current="page">Схема базы</li>
+      <li><a href="{{ url_for('main.index') }}">Базы</a></li>
+      <li><a href="{{ url_for('main.dataset', slug=info.slug) }}">{{ info.title }}</a></li>
+      <li aria-current="page">Схема</li>
     </ol>
   </nav>
 
   <header class="page-header">
-    <p class="eyebrow">Учебная база Chinook</p>
+    <p class="eyebrow">Учебная база {{ info.title }} · {{ info.subtitle }}</p>
     <h1>Схема базы данных</h1>
     <p class="lead">Используйте названия таблиц, типы полей и связи между ними при составлении запросов.</p>
+    <nav class="segmented" aria-label="Выбор учебной базы">
+      {% for item in datasets %}
+        <a href="{{ url_for('main.schema', dataset=item.slug) }}"{% if item.slug == info.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+    </nav>
   </header>
 
-  {% if not chinook_available %}
+  {% if not dataset_available(info.slug) %}
     <div class="notice notice--warning" role="alert">
-      <strong>База Chinook недоступна.</strong>
+      <strong>База {{ info.title }} недоступна.</strong>
       <p>Схему невозможно загрузить до восстановления локальной базы данных.</p>
     </div>
   {% elif db_error %}

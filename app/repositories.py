@@ -21,10 +21,37 @@ def get_sitemap_slugs() -> dict:
     }
 
 
-def get_topics(client_id: str) -> list:
+def get_datasets(client_id: str) -> list:
+    """Учебные базы с числом тем и заданий и прогрессом текущего клиента."""
     return get_app_db().execute(
         """
-        SELECT t.*,
+        SELECT d.*,
+               (SELECT COUNT(*) FROM topics p WHERE p.dataset_id = d.id) AS topic_count,
+               (SELECT COUNT(*) FROM tasks x JOIN topics p ON p.id = x.topic_id
+                WHERE p.dataset_id = d.id AND x.is_active = 1) AS task_count,
+               (SELECT COUNT(*) FROM solved_tasks s
+                JOIN tasks x ON x.id = s.task_id
+                JOIN topics p ON p.id = x.topic_id
+                WHERE p.dataset_id = d.id AND x.is_active = 1
+                  AND s.client_id = ?) AS solved_count
+        FROM datasets AS d
+        ORDER BY d.position
+        """,
+        (client_id,),
+    ).fetchall()
+
+
+def get_dataset_row(slug: str, client_id: str):
+    for row in get_datasets(client_id):
+        if row["slug"] == slug:
+            return row
+    return None
+
+
+def get_topics(client_id: str, dataset: str | None = None) -> list:
+    return get_app_db().execute(
+        """
+        SELECT t.*, d.slug AS dataset_slug, d.title AS dataset_title,
                (SELECT COUNT(*) FROM tasks x
                 WHERE x.topic_id = t.id AND x.is_active = 1) AS task_count,
                (SELECT COUNT(DISTINCT a.task_id) FROM attempts a
@@ -35,16 +62,19 @@ def get_topics(client_id: str) -> list:
                 JOIN tasks x ON x.id = a.task_id
                 WHERE x.topic_id = t.id AND x.is_active = 1 AND a.client_id = ?) AS attempt_count
         FROM topics AS t
-        ORDER BY t.position
+        JOIN datasets AS d ON d.id = t.dataset_id
+        WHERE ? IS NULL OR d.slug = ?
+        ORDER BY d.position, t.position
         """,
-        (client_id, client_id),
+        (client_id, client_id, dataset, dataset),
     ).fetchall()
 
 
 def get_topic(slug: str, client_id: str):
     return get_app_db().execute(
         """
-        SELECT t.*,
+        SELECT t.*, d.slug AS dataset_slug, d.title AS dataset_title,
+               d.subtitle AS dataset_subtitle,
                (SELECT COUNT(*) FROM tasks x
                 WHERE x.topic_id = t.id AND x.is_active = 1) AS task_count,
                (SELECT COUNT(DISTINCT a.task_id) FROM attempts a
@@ -55,6 +85,7 @@ def get_topic(slug: str, client_id: str):
                 JOIN tasks x ON x.id = a.task_id
                 WHERE x.topic_id = t.id AND x.is_active = 1 AND a.client_id = ?) AS attempt_count
         FROM topics AS t
+        JOIN datasets AS d ON d.id = t.dataset_id
         WHERE t.slug = ?
         """,
         (client_id, client_id, slug),
@@ -82,9 +113,12 @@ def get_tasks_for_topic(topic_id: int, client_id: str) -> list:
 def get_task(slug: str):
     return get_app_db().execute(
         """
-        SELECT t.*, p.slug AS topic_slug, p.title AS topic_title
+        SELECT t.*, p.slug AS topic_slug, p.title AS topic_title,
+               d.slug AS dataset_slug, d.title AS dataset_title,
+               d.subtitle AS dataset_subtitle, d.file_name AS dataset_file
         FROM tasks AS t
         JOIN topics AS p ON p.id = t.topic_id
+        JOIN datasets AS d ON d.id = p.dataset_id
         WHERE t.slug = ? AND t.is_active = 1
         """,
         (slug,),
@@ -167,8 +201,12 @@ def get_task_neighbours(task_id: int) -> dict:
         FROM tasks AS t
         JOIN topics AS p ON p.id = t.topic_id
         WHERE t.is_active = 1
+          AND p.dataset_id = (SELECT q.dataset_id FROM tasks AS x
+                              JOIN topics AS q ON q.id = x.topic_id
+                              WHERE x.id = ?)
         ORDER BY p.position, t.position, t.id
-        """
+        """,
+        (task_id,),
     ).fetchall()
     index = next((i for i, row in enumerate(rows) if row["id"] == task_id), None)
     if index is None:
@@ -214,7 +252,7 @@ def get_task_tags(task_id: int) -> list:
 
 def search_tasks(client_id: str, *, query: str = "", topic: str = "",
                  tag: str = "", difficulty: int | None = None,
-                 kind: str = "", status: str = "all") -> list:
+                 kind: str = "", status: str = "all", dataset: str = "") -> list:
     """Поиск по каталогу: условия WHERE добавляются только для заданных
     фильтров, значения всегда передаются параметрами."""
     conditions = ["t.is_active = 1"]
@@ -223,6 +261,9 @@ def search_tasks(client_id: str, *, query: str = "", topic: str = "",
         conditions.append("(t.title LIKE ? ESCAPE '\\' OR t.prompt LIKE ? ESCAPE '\\')")
         pattern = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         parameters.extend([pattern, pattern])
+    if dataset:
+        conditions.append("d.slug = ?")
+        parameters.append(dataset)
     if topic:
         conditions.append("p.slug = ?")
         parameters.append(topic)
@@ -246,33 +287,37 @@ def search_tasks(client_id: str, *, query: str = "", topic: str = "",
         f"""
         SELECT t.slug, t.title, t.difficulty, t.kind,
                p.slug AS topic_slug, p.title AS topic_title,
+               d.slug AS dataset_slug, d.title AS dataset_title,
                s.task_id IS NOT NULL AS solved,
                (SELECT group_concat(g.title, ' · ')
                 FROM task_tags AS tt JOIN tags AS g ON g.id = tt.tag_id
                 WHERE tt.task_id = t.id) AS tag_titles
         FROM tasks AS t
         JOIN topics AS p ON p.id = t.topic_id
+        JOIN datasets AS d ON d.id = p.dataset_id
         LEFT JOIN solved_tasks AS s ON s.task_id = t.id AND s.client_id = ?
         WHERE {' AND '.join(conditions)}
-        ORDER BY p.position, t.position
+        ORDER BY d.position, p.position, t.position
         """,
         parameters,
     ).fetchall()
 
 
-def get_next_unsolved(client_id: str):
+def get_next_unsolved(client_id: str, dataset: str | None = None):
     return get_app_db().execute(
         """
-        SELECT t.slug, t.title, p.title AS topic_title
+        SELECT t.slug, t.title, p.title AS topic_title, d.title AS dataset_title
         FROM tasks AS t
         JOIN topics AS p ON p.id = t.topic_id
+        JOIN datasets AS d ON d.id = p.dataset_id
         WHERE t.is_active = 1
+          AND (? IS NULL OR d.slug = ?)
           AND NOT EXISTS (SELECT 1 FROM solved_tasks AS s
                           WHERE s.task_id = t.id AND s.client_id = ?)
-        ORDER BY p.position, t.position
+        ORDER BY d.position, p.position, t.position
         LIMIT 1
         """,
-        (client_id,),
+        (dataset, dataset, client_id),
     ).fetchone()
 
 

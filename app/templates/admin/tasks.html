@@ -23,7 +23,7 @@
               <a href="{{ url_for('admin.task_edit', task_id=task.id) }}">{{ task.title }}</a>
               <div class="muted small"><code>{{ task.slug }}</code>{% if task.source == 'custom' %} · своё{% endif %}{% if not task.is_active %} · в архиве{% endif %}</div>
             </td>
-            <td>{{ task.topic_title }}</td>
+            <td>{{ task.topic_title }}<div class="muted small">{{ task.dataset_title }}</div></td>
             <td>{{ 'Песочница' if task.kind == 'modify' else 'SELECT' }}</td>
             <td>{{ difficulty_label(task.difficulty) }}</td>
             <td>{{ task.attempt_count }}</td>

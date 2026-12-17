@@ -193,7 +193,7 @@ class RegressionTests(unittest.TestCase):
                 duration_ms=0,
             )
             before = get_stats(client_id)
-            self.assertEqual(before["total_tasks"], 43)
+            self.assertEqual(before["total_tasks"], 70)
             self.assertEqual(before["total_solved"], 1)
 
             connection = get_app_db()
@@ -209,7 +209,7 @@ class RegressionTests(unittest.TestCase):
             )
             active_tasks = get_tasks_for_topic(topic["id"], client_id)
 
-        self.assertEqual(after["total_tasks"], 42)
+        self.assertEqual(after["total_tasks"], 69)
         self.assertEqual(after["total_solved"], 0)
         self.assertEqual(after["total_attempts"], 1)
         self.assertLessEqual(after["total_solved"], after["total_tasks"])

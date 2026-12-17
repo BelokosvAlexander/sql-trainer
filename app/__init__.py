@@ -10,6 +10,7 @@ from flask import Flask, abort, redirect, render_template, request, session
 from werkzeug.exceptions import SecurityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from .datasets import default_paths, get_dataset
 from . import db
 
 
@@ -86,7 +87,7 @@ def create_app(test_config=None) -> Flask:
     app.config.from_mapping(
         SECRET_KEY=_secret_key(instance_path),
         DATABASE=str(instance_path / "app.db"),
-        CHINOOK_DATABASE=str(project_root / "data" / "chinook.db"),
+        **default_paths(project_root / "data"),
         SQL_MAX_LENGTH=20_000,
         SQL_ROW_LIMIT=200,
         SQL_VALUE_MAX_BYTES=100_000,
@@ -191,6 +192,9 @@ def create_app(test_config=None) -> Flask:
             "sql_log_truncated": lambda: g.get("sql_log_truncated", False),
             "csrf_token": lambda: session["_csrf_token"],
             "chinook_available": Path(app.config["CHINOOK_DATABASE"]).is_file(),
+            "dataset_available": lambda slug: Path(
+                app.config[get_dataset(slug).config_key]
+            ).is_file(),
             "public_base_url": app.config["PUBLIC_BASE_URL"],
         }
 

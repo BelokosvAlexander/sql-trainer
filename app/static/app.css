@@ -3194,3 +3194,125 @@ progress::-moz-progress-bar {
 .filters .form-actions {
   margin-top: 16px;
 }
+
+/* ---------------------------------------------------------------------------
+   Выбор учебной базы
+   --------------------------------------------------------------------------- */
+.dataset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.dataset-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+  overflow: hidden;
+  border-top: 3px solid var(--accent);
+}
+
+.dataset-card::after {
+  content: "";
+  position: absolute;
+  inset: auto -40px -60px auto;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.dataset-card--sakila {
+  border-top-color: #ffb347;
+}
+
+.dataset-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.dataset-card h3 a {
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.dataset-card h3 a:hover,
+.dataset-card h3 a:focus-visible {
+  color: var(--accent);
+}
+
+.dataset-card > p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.dataset-card__subtitle {
+  display: inline-block;
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+.dataset-card__file code {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.dataset-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin-top: auto;
+  position: relative;
+  z-index: 1;
+}
+
+.dataset-header h1 .dataset-card__subtitle {
+  font-size: 1.1rem;
+}
+
+.dataset-header .hero__actions {
+  margin: 18px 0 10px;
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.segmented a {
+  padding: 6px 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.segmented a:hover,
+.segmented a:focus-visible {
+  color: var(--text-strong);
+}
+
+.segmented a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}

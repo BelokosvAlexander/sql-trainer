@@ -23,10 +23,21 @@
         <input class="text-input" id="q" name="q" type="search" value="{{ filters.query }}" placeholder="Например, клиенты" maxlength="100">
       </div>
       <div>
+        <label class="field-label" for="db">База</label>
+        <select class="text-input" id="db" name="db">
+          <option value="">Обе базы</option>
+          {% for item in datasets %}<option value="{{ item.slug }}"{% if filters.dataset == item.slug %} selected{% endif %}>{{ item.title }} — {{ item.subtitle }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
         <label class="field-label" for="topic">Тема</label>
         <select class="text-input" id="topic" name="topic">
           <option value="">Все темы</option>
-          {% for topic in topics %}<option value="{{ topic.slug }}"{% if filters.topic == topic.slug %} selected{% endif %}>{{ topic.title }}</option>{% endfor %}
+          {% for group in topics|groupby('dataset_title') %}
+            <optgroup label="{{ group.grouper }}">
+              {% for topic in group.list %}<option value="{{ topic.slug }}"{% if filters.topic == topic.slug %} selected{% endif %}>{{ topic.title }}</option>{% endfor %}
+            </optgroup>
+          {% endfor %}
         </select>
       </div>
       <div>
@@ -62,7 +73,7 @@
 
   <nav class="tag-cloud" aria-label="SQL-конструкции">
     {% for tag in tags %}
-      <a class="tag{% if filters.tag == tag.slug %} tag--active{% endif %}" href="{{ url_for('main.catalog', tag=(None if filters.tag == tag.slug else tag.slug)) }}"{% if filters.tag == tag.slug %} aria-current="true"{% endif %}>{{ tag.title }} <span>{{ tag.task_count }}</span></a>
+      <a class="tag{% if filters.tag == tag.slug %} tag--active{% endif %}" href="{{ url_for('main.catalog', tag=(None if filters.tag == tag.slug else tag.slug), db=(filters.dataset or None)) }}"{% if filters.tag == tag.slug %} aria-current="true"{% endif %}>{{ tag.title }} <span>{{ tag.task_count }}</span></a>
     {% endfor %}
   </nav>
 
@@ -73,7 +84,7 @@
       {% for task in tasks %}
         <li class="card catalog-item">
           <div class="catalog-item__main">
-            <p class="sequence">{{ task.topic_title }}</p>
+            <p class="sequence">{{ task.dataset_title }} · {{ task.topic_title }}</p>
             <h2><a href="{{ url_for('main.task_detail', slug=task.slug) }}">{{ task.title }}</a></h2>
             {% if task.tag_titles %}<p class="catalog-item__tags">{{ task.tag_titles }}</p>{% endif %}
           </div>

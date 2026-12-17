@@ -10,12 +10,13 @@
   <div class="two-columns">
     <div class="result-scroll" role="region" aria-label="Список тем" tabindex="0">
       <table class="result-table admin-table">
-        <thead><tr><th scope="col">№</th><th scope="col">Тема</th><th scope="col">Заданий</th><th scope="col">Источник</th><th scope="col"></th></tr></thead>
+        <thead><tr><th scope="col">№</th><th scope="col">Тема</th><th scope="col">База</th><th scope="col">Заданий</th><th scope="col">Источник</th><th scope="col"></th></tr></thead>
         <tbody>
           {% for topic in topics %}
             <tr>
               <td>{{ loop.index }}</td>
               <td><a href="{{ url_for('main.topic', slug=topic.slug) }}">{{ topic.title }}</a><div class="muted small"><code>{{ topic.slug }}</code></div></td>
+              <td>{{ topic.dataset_title }}</td>
               <td>{{ topic.active_count or 0 }}{% if topic.task_count != topic.active_count %} <span class="muted">(+{{ topic.task_count - (topic.active_count or 0) }} в архиве)</span>{% endif %}</td>
               <td>{{ 'своя' if topic.source == 'custom' else 'встроенная' }}</td>
               <td><a href="{{ url_for('admin.task_new', topic_id=topic.id) }}">+ задание</a></td>
@@ -28,6 +29,10 @@
       <h2 id="new-topic-title">Новая тема</h2>
       <form method="post" class="stack-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field-label" for="dataset">Учебная база</label>
+        <select class="text-input" id="dataset" name="dataset" required>
+          {% for item in datasets %}<option value="{{ item.slug }}">{{ item.title }} — {{ item.subtitle }}</option>{% endfor %}
+        </select>
         <label class="field-label" for="title">Название</label>
         <input class="text-input" id="title" name="title" required minlength="3" maxlength="80">
         <label class="field-label" for="slug">Адрес (slug)</label>

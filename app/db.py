@@ -6,23 +6,13 @@ from pathlib import Path
 
 from flask import current_app, g, has_request_context, session
 
+from .datasets import DATASETS, DEFAULT_DATASET, get_dataset
 from .extra_tasks import NEW_TASKS
 from .more_tasks import MORE_TASKS
+from .sakila_tasks import SAKILA_TASKS
 
 
-SCHEMA_ORDER = [
-    "artists",
-    "albums",
-    "genres",
-    "media_types",
-    "tracks",
-    "playlists",
-    "playlist_track",
-    "employees",
-    "customers",
-    "invoices",
-    "invoice_items",
-]
+SCHEMA_ORDER = list(DATASETS[DEFAULT_DATASET].schema_order)
 
 TASK_TABLES = {
     "customers-brazil": ["customers"],
@@ -40,6 +30,7 @@ TASK_TABLES = {
 }
 TASK_TABLES.update({task["slug"]: task["tables"] for task in NEW_TASKS})
 TASK_TABLES.update({task["slug"]: task["tables"] for task in MORE_TASKS})
+TASK_TABLES.update({task["slug"]: task["tables"] for task in SAKILA_TASKS})
 
 
 SQL_LOG_LIMIT = 60
@@ -147,6 +138,11 @@ def init_app_db() -> None:
 MIGRATION_COLUMNS = [
     (
         "topics",
+        "dataset_id",
+        "INTEGER REFERENCES datasets(id) ON DELETE RESTRICT",
+    ),
+    (
+        "topics",
         "source",
         "TEXT NOT NULL DEFAULT 'seed' CHECK (source IN ('seed', 'custom'))",
     ),
@@ -200,13 +196,23 @@ def init_app(app) -> None:
     app.teardown_appcontext(close_app_db)
 
 
-def connect_chinook() -> sqlite3.Connection:
-    path = Path(current_app.config["CHINOOK_DATABASE"]).resolve(strict=True)
+def dataset_label(slug: str | None, mode: str = "только чтение") -> str:
+    return f"{get_dataset(slug).file_name} · {mode}"
+
+
+def connect_dataset(slug: str | None = None) -> sqlite3.Connection:
+    """Соединение с учебной базой только на чтение."""
+    dataset = get_dataset(slug)
+    path = Path(current_app.config[dataset.config_key]).resolve(strict=True)
     connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
     connection.execute("PRAGMA query_only = ON")
     connection.execute("PRAGMA trusted_schema = OFF")
     connection.enable_load_extension(False)
     return connection
+
+
+def connect_chinook() -> sqlite3.Connection:
+    return connect_dataset("chinook")
 
 
 def connect_app_readonly() -> sqlite3.Connection:
@@ -219,11 +225,13 @@ def connect_app_readonly() -> sqlite3.Connection:
     return connection
 
 
-def get_schema_tables(task_slug: str | None = None) -> list[dict]:
+def get_schema_tables(
+    task_slug: str | None = None, dataset: str | None = None
+) -> list[dict]:
     wanted = TASK_TABLES.get(task_slug) if task_slug else None
-    connection = connect_chinook()
+    connection = connect_dataset(dataset)
     try:
-        names = wanted or SCHEMA_ORDER
+        names = wanted or get_dataset(dataset).schema_order
         tables = []
         for name in names:
             exists = connection.execute(

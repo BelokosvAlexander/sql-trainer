@@ -29,7 +29,7 @@
       <div>
         <label class="field-label" for="topic_id">Тема</label>
         <select class="text-input" id="topic_id" name="topic_id" required>
-          {% for topic in topics %}<option value="{{ topic.id }}"{% if form.topic_id == topic.id %} selected{% endif %}>{{ topic.title }}</option>{% endfor %}
+          {% for topic in topics %}<option value="{{ topic.id }}"{% if form.topic_id == topic.id %} selected{% endif %}>{{ topic.dataset_title }} · {{ topic.title }}</option>{% endfor %}
         </select>
       </div>
       <div>

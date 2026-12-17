@@ -45,12 +45,14 @@ def get_topics() -> list:
     return get_app_db().execute(
         """
         SELECT p.id, p.slug, p.title, p.description, p.position, p.source,
+               d.slug AS dataset_slug, d.title AS dataset_title,
                COUNT(t.id) AS task_count,
                SUM(CASE WHEN t.is_active = 1 THEN 1 ELSE 0 END) AS active_count
         FROM topics AS p
+        JOIN datasets AS d ON d.id = p.dataset_id
         LEFT JOIN tasks AS t ON t.topic_id = p.id
         GROUP BY p.id
-        ORDER BY p.position
+        ORDER BY d.position, p.position
         """
     ).fetchall()
 
@@ -59,7 +61,12 @@ def get_topic(topic_id):
     if topic_id is None:
         return None
     return get_app_db().execute(
-        "SELECT id, slug, title FROM topics WHERE id = ?", (topic_id,)
+        """
+        SELECT p.id, p.slug, p.title, d.slug AS dataset_slug
+        FROM topics AS p JOIN datasets AS d ON d.id = p.dataset_id
+        WHERE p.id = ?
+        """,
+        (topic_id,),
     ).fetchone()
 
 
@@ -68,12 +75,13 @@ def get_all_tasks() -> list:
         """
         SELECT t.id, t.slug, t.title, t.difficulty, t.kind, t.is_active,
                t.source, p.title AS topic_title, p.position AS topic_position,
-               t.position,
+               d.title AS dataset_title, t.position,
                (SELECT COUNT(*) FROM attempts a WHERE a.task_id = t.id) AS attempt_count,
                (SELECT COUNT(*) FROM solved_tasks s WHERE s.task_id = t.id) AS solver_count
         FROM tasks AS t
         JOIN topics AS p ON p.id = t.topic_id
-        ORDER BY t.is_active DESC, p.position, t.position, t.id
+        JOIN datasets AS d ON d.id = p.dataset_id
+        ORDER BY t.is_active DESC, d.position, p.position, t.position, t.id
         """
     ).fetchall()
 
@@ -92,10 +100,14 @@ def get_task_by_id(task_id: int):
 def verify_solution(form: dict) -> QueryResult:
     """Эталон выполняется на учебной базе до сохранения: сломанное задание
     не попадёт в каталог."""
+    topic = get_topic(form.get("topic_id"))
+    dataset = topic["dataset_slug"] if topic else None
     if form["kind"] == "modify":
-        result = run_script(form["solution_sql"], form["check_sql"], 200)
+        result = run_script(
+            form["solution_sql"], form["check_sql"], 200, dataset=dataset
+        )
     else:
-        result = run_query(form["solution_sql"], 200)
+        result = run_query(form["solution_sql"], 200, dataset=dataset)
     if result.status == "ok" and result.result_overflow:
         result.status = "limit_exceeded"
         result.error_message = "Эталон возвращает больше 200 строк."
@@ -202,17 +214,23 @@ def delete_task(task_id: int):
     return row["title"]
 
 
-def create_topic(slug: str, title: str, description: str) -> None:
+def get_datasets() -> list:
+    return get_app_db().execute(
+        "SELECT id, slug, title, subtitle FROM datasets ORDER BY position"
+    ).fetchall()
+
+
+def create_topic(slug: str, title: str, description: str, dataset: str = "chinook") -> None:
     connection = get_app_db()
     try:
         with transaction(connection):
             position = _next_custom_position(connection, "topics")
             connection.execute(
                 """
-                INSERT INTO topics (slug, title, description, position, source)
-                VALUES (?, ?, ?, ?, 'custom')
+                INSERT INTO topics (dataset_id, slug, title, description, position, source)
+                VALUES ((SELECT id FROM datasets WHERE slug = ?), ?, ?, ?, ?, 'custom')
                 """,
-                (slug, title, description, position),
+                (dataset, slug, title, description, position),
             )
     except sqlite3.IntegrityError as error:
         raise CatalogError("Тема с таким адресом уже существует.") from error

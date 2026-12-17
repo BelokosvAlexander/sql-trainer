@@ -55,7 +55,8 @@ LIMIT 15""",
         "title": "Прогресс по темам",
         "description": "Коррелированные подзапросы: сколько решений получено в каждой теме и сколько разных студентов их получили.",
         "sql": """
-SELECT p.title AS topic,
+SELECT d.title AS dataset,
+       p.title AS topic,
        COUNT(t.id) AS tasks,
        (SELECT COUNT(*)
         FROM solved_tasks AS s
@@ -70,9 +71,34 @@ SELECT p.title AS topic,
         WHERE x.topic_id = p.id
           AND (:group_id IS NULL OR u.group_id = :group_id)) AS students
 FROM topics AS p
+JOIN datasets AS d ON d.id = p.dataset_id
 JOIN tasks AS t ON t.topic_id = p.id AND t.is_active = 1
 GROUP BY p.id
-ORDER BY p.position""",
+ORDER BY d.position, p.position""",
+    },
+    {
+        "slug": "datasets",
+        "title": "Сравнение учебных баз",
+        "description": "Цепочка LEFT JOIN datasets → topics → tasks → attempts: сколько заданий в каждой базе, сколько проверок и какая доля из них верная.",
+        "sql": """
+SELECT d.title AS dataset,
+       d.subtitle AS subject,
+       COUNT(DISTINCT t.id) AS tasks,
+       COUNT(a.id) AS checks,
+       COALESCE(SUM(a.is_correct), 0) AS correct,
+       ROUND(100.0 * COALESCE(SUM(a.is_correct), 0) / NULLIF(COUNT(a.id), 0), 1)
+           AS success_percent,
+       COUNT(DISTINCT u.id) AS students
+FROM datasets AS d
+LEFT JOIN topics AS p ON p.dataset_id = d.id
+LEFT JOIN tasks AS t ON t.topic_id = p.id AND t.is_active = 1
+LEFT JOIN attempts AS a
+       ON a.task_id = t.id AND a.action = 'check'
+      AND (:group_id IS NULL OR a.client_id IN (
+              SELECT client_id FROM users WHERE group_id = :group_id))
+LEFT JOIN users AS u ON u.client_id = a.client_id
+GROUP BY d.id
+ORDER BY d.position""",
     },
     {
         "slug": "activity",

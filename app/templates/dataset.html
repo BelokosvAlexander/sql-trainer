@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}{{ dataset.title }} — {{ dataset.subtitle }} · SQL BOOTCAMP{% endblock %}
+
+{% block meta_description %}Задания по SQL на учебной базе {{ dataset.title }} ({{ dataset.subtitle|lower }}): {{ dataset.task_count }} заданий в {{ dataset.topic_count }} темах с автоматической проверкой.{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <ol>
+      <li><a href="{{ url_for('main.index') }}">Базы</a></li>
+      <li aria-current="page">{{ dataset.title }}</li>
+    </ol>
+  </nav>
+
+  <header class="page-header dataset-header">
+    <p class="eyebrow">Учебная база · <code>{{ dataset.file_name }}</code></p>
+    <h1>{{ dataset.title }} <span class="dataset-card__subtitle">{{ dataset.subtitle }}</span></h1>
+    <p class="lead">{{ dataset.description }}</p>
+    <div class="hero__actions">
+      {% if next_task %}
+        <a class="button button--primary" href="{{ url_for('main.task_detail', slug=next_task.slug) }}">{% if dataset.solved_count %}Продолжить{% else %}Начать{% endif %}: {{ next_task.title }} →</a>
+      {% elif dataset.task_count %}
+        <span class="status status--correct">Все задания этой базы решены</span>
+      {% endif %}
+      <a class="button button--ghost" href="{{ url_for('main.schema', dataset=dataset.slug) }}">Схема базы</a>
+      <a class="button button--ghost" href="{{ url_for('main.catalog', db=dataset.slug) }}">Задания списком</a>
+    </div>
+    <p class="muted small">Источник: <a href="{{ info.source_url }}" rel="noopener">{{ info.source_url|replace('https://', '') }}</a> · открытая учебная база, подключена только на чтение.</p>
+  </header>
+
+  {% if not dataset_available(dataset.slug) %}
+    <div class="notice notice--warning" role="alert">
+      <strong>База {{ dataset.title }} недоступна.</strong>
+      <p>Задания можно просматривать, но выполнение и проверка запросов временно невозможны. Проверьте файл <code>data/{{ dataset.file_name }}</code>.</p>
+    </div>
+  {% endif %}
+
+  <section class="topics-section" aria-labelledby="topics-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Учебный план</p>
+        <h2 id="topics-title">Темы и задания</h2>
+      </div>
+      <p class="muted">Начните с основ или выберите нужную тему.</p>
+    </div>
+
+    {% if topics %}
+      <div class="topic-grid">
+        {% for topic in topics %}
+          <article class="card topic-card">
+            <div class="card-topline">
+              <span class="sequence">Тема {{ loop.index }}</span>
+              {% if topic.task_count > 0 and topic.solved_count == topic.task_count %}
+                <span class="status status--correct">Завершена</span>
+              {% endif %}
+            </div>
+            <h3><a href="{{ url_for('main.topic', slug=topic.slug) }}">{{ topic.title }}</a></h3>
+            <p>{{ topic.description }}</p>
+
+            {% if topic.task_count > 0 %}
+              {% set topic_percent = (topic.solved_count / topic.task_count * 100)|round(0)|int %}
+              <label class="visually-hidden" for="topic-progress-{{ loop.index }}">По теме «{{ topic.title }}» решено {{ topic.solved_count }} из {{ topic.task_count }} заданий</label>
+              <progress id="topic-progress-{{ loop.index }}" max="{{ topic.task_count }}" value="{{ topic.solved_count }}">{{ topic_percent }}%</progress>
+            {% endif %}
+
+            <dl class="topic-stats">
+              <div><dt>Заданий</dt><dd>{{ topic.task_count }}</dd></div>
+              <div><dt>Решено</dt><dd>{{ topic.solved_count }}</dd></div>
+              <div><dt>Попыток</dt><dd>{{ topic.attempt_count }}</dd></div>
+            </dl>
+            <a class="text-link" href="{{ url_for('main.topic', slug=topic.slug) }}" aria-label="Открыть тему «{{ topic.title }}»">Открыть тему<span aria-hidden="true"> →</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>Темы пока недоступны</h3>
+        <p>Учебные материалы ещё не загружены.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

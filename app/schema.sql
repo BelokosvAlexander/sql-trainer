@@ -9,8 +9,23 @@ PRAGMA foreign_keys = ON;
 -- Таблицы
 -- ---------------------------------------------------------------------------
 
+-- Учебные базы (файлы SQLite в data/), на которых решаются задания.
+CREATE TABLE IF NOT EXISTS datasets (
+    id          INTEGER PRIMARY KEY,
+    slug        TEXT NOT NULL UNIQUE
+                CHECK (slug GLOB '[a-z]*' AND length(slug) BETWEEN 2 AND 40),
+    title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 2 AND 60),
+    subtitle    TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    file_name   TEXT NOT NULL UNIQUE CHECK (file_name LIKE '%.db'),
+    position    INTEGER NOT NULL UNIQUE
+);
+
 CREATE TABLE IF NOT EXISTS topics (
     id          INTEGER PRIMARY KEY,
+    -- NULL допускается только у старых баз до миграции; триггеры ниже
+    -- запрещают новые темы без учебной базы.
+    dataset_id  INTEGER REFERENCES datasets(id) ON DELETE RESTRICT,
     slug        TEXT NOT NULL UNIQUE,
     title       TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -149,6 +164,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
 -- Индексы
 -- ---------------------------------------------------------------------------
 
+CREATE INDEX IF NOT EXISTS idx_topics_dataset
+    ON topics(dataset_id, position);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_topic_position
     ON tasks(topic_id, position);
 
@@ -266,6 +284,23 @@ WHEN OLD.task_id IS NOT NEW.task_id
   OR OLD.created_at IS NOT NEW.created_at
 BEGIN
     SELECT RAISE(ABORT, 'История попыток не редактируется');
+END;
+
+-- Каждая тема относится к одной учебной базе.
+DROP TRIGGER IF EXISTS trg_topics_require_dataset;
+CREATE TRIGGER trg_topics_require_dataset
+BEFORE INSERT ON topics
+WHEN NEW.dataset_id IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'Тема должна относиться к учебной базе');
+END;
+
+DROP TRIGGER IF EXISTS trg_topics_keep_dataset;
+CREATE TRIGGER trg_topics_keep_dataset
+BEFORE UPDATE OF dataset_id ON topics
+WHEN NEW.dataset_id IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'Тема должна относиться к учебной базе');
 END;
 
 -- 3. Задание с попытками нельзя удалить — только перенести в архив.

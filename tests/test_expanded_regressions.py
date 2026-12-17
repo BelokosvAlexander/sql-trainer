@@ -9,8 +9,9 @@ from unittest import mock
 from app import _secret_key, create_app
 from app.db import TASK_TABLES, get_app_db, get_schema_tables
 from app.extra_tasks import NEW_TASKS
+from app.sakila_tasks import SAKILA_TASKS
 from app.more_tasks import MORE_TASKS
-from app.seed import TASKS, TOPICS, seed_database
+from app.seed import TASKS, TOPICS, seed_database, topic_dataset
 from app.sql_runner import run_query, run_script
 
 
@@ -39,7 +40,7 @@ EXPECTED_COLUMNS = {
     "monthly-running-revenue": ["Month", "InvoiceCount", "Revenue", "RunningTotal"],
 }
 EXPECTED_COLUMNS.update(
-    {task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS}
+    {task["slug"]: task["expected_columns"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS}
 )
 
 EXPECTED_TASK_TABLES = {
@@ -57,7 +58,7 @@ EXPECTED_TASK_TABLES = {
     "monthly-running-revenue": ["invoices"],
 }
 EXPECTED_TASK_TABLES.update(
-    {task["slug"]: task["tables"] for task in NEW_TASKS + MORE_TASKS}
+    {task["slug"]: task["tables"] for task in NEW_TASKS + MORE_TASKS + SAKILA_TASKS}
 )
 
 
@@ -112,7 +113,8 @@ class ExpandedRegressionTests(unittest.TestCase):
 
     def test_task_tables_and_expected_columns_cover_all_tasks(self):
         task_slugs = {task["slug"] for task in TASKS}
-        self.assertEqual(len(TASKS), 43)
+        self.assertEqual(len(TASKS), 70)
+        self.assertEqual(len(SAKILA_TASKS), 27)
         self.assertEqual(len(NEW_TASKS), 13)
         self.assertEqual(TASK_TABLES, EXPECTED_TASK_TABLES)
         self.assertEqual(set(TASK_TABLES), task_slugs)
@@ -121,16 +123,17 @@ class ExpandedRegressionTests(unittest.TestCase):
         with self.app.app_context():
             for task in TASKS:
                 with self.subTest(slug=task["slug"]):
+                    dataset = topic_dataset(task["topic"])
                     if task.get("kind") == "modify":
-                        result = run_script(task["solution"], task["check"])
+                        result = run_script(task["solution"], task["check"], dataset=dataset)
                     else:
-                        result = run_query(task["solution"])
+                        result = run_query(task["solution"], dataset=dataset)
                     self.assertEqual(result.status, "ok", result.error_message)
                     self.assertFalse(result.result_overflow)
                     self.assertEqual(
                         result.columns, EXPECTED_COLUMNS[task["slug"]]
                     )
-                    schema_tables = get_schema_tables(task["slug"])
+                    schema_tables = get_schema_tables(task["slug"], dataset)
                     self.assertEqual(
                         [table["name"] for table in schema_tables],
                         EXPECTED_TASK_TABLES[task["slug"]],
@@ -293,9 +296,9 @@ class ExpandedRegressionTests(unittest.TestCase):
             ).fetchall()
 
         self.assertEqual(actual_tasks, expected_tasks)
-        self.assertEqual(len(actual_tasks), 43)
+        self.assertEqual(len(actual_tasks), 70)
         self.assertEqual(removed[0], 0)
-        self.assertEqual(total_tasks, 44)
+        self.assertEqual(total_tasks, 71)
         self.assertEqual(
             [tuple(row) for row in topic_positions],
             [(topic[0], topic[3]) for topic in TOPICS],

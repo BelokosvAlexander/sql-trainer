@@ -14,6 +14,7 @@ from flask import (
     url_for,
 )
 
+from .datasets import DATASETS
 from . import accounts, catalog_admin
 from .accounts import AccountError
 from .auth import role_required
@@ -219,18 +220,24 @@ def topics():
         slug = request.form.get("slug", "").strip().lower()
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        if not SLUG_RE.match(slug) or not 3 <= len(title) <= 80:
+        dataset = request.form.get("dataset", "chinook")
+        if dataset not in DATASETS:
+            flash("Выберите учебную базу из списка.", "error")
+        elif not SLUG_RE.match(slug) or not 3 <= len(title) <= 80:
             flash("Укажите адрес темы (латиница, цифры, дефисы) и название от 3 символов.", "error")
         else:
             try:
-                catalog_admin.create_topic(slug, title, description)
+                catalog_admin.create_topic(slug, title, description, dataset)
             except catalog_admin.CatalogError as error:
                 flash(str(error), "error")
             else:
                 flash(f"Тема «{title}» создана.", "success")
         return redirect(url_for("admin.topics"))
     return render_template(
-        "admin/topics.html", topics=catalog_admin.get_topics(), noindex=True
+        "admin/topics.html",
+        topics=catalog_admin.get_topics(),
+        datasets=catalog_admin.get_datasets(),
+        noindex=True,
     )
 
 

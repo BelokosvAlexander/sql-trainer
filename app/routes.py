@@ -14,7 +14,8 @@ from flask import (
 
 from . import gamification, repositories
 from .comparison import compare_results
-from .db import get_schema_tables
+from .datasets import DATASETS, get_dataset
+from .db import dataset_label, get_schema_tables
 from .models import CheckResult
 from .sql_runner import run_query, run_script
 
@@ -37,12 +38,12 @@ def _task_or_404(slug: str):
 
 def _render_task(task, *, submitted_sql: str, result=None, check=None, reward=None):
     try:
-        tables = get_schema_tables(task["slug"])
+        tables = get_schema_tables(task["slug"], task["dataset_slug"])
         db_error = None
     except (OSError, sqlite3.Error):
         tables = []
-        current_app.logger.exception("Не удалось прочитать схему Chinook")
-        db_error = "Проверьте файл data/chinook.db и повторите попытку."
+        current_app.logger.exception("Не удалось прочитать схему учебной базы")
+        db_error = f"Проверьте файл data/{task['dataset_file']} и повторите попытку."
     client_id = _client_id()
     return render_template(
         "task.html",
@@ -68,17 +69,20 @@ def _execute(task, sql: str, *, reference: bool = False):
 
     Эталонный запрос не попадает в журнал SQL страницы, чтобы не раскрывать
     решение."""
+    dataset = task["dataset_slug"]
     if task["kind"] == "modify":
         return run_script(
             sql,
             task["check_sql"],
             task["row_limit"],
-            log_label=None if reference else "chinook.db · песочница (копия в памяти)",
+            log_label=None if reference else dataset_label(dataset, "песочница (копия в памяти)"),
+            dataset=dataset,
         )
     return run_query(
         sql,
         task["row_limit"],
-        log_label=None if reference else "chinook.db · только чтение",
+        log_label=None if reference else dataset_label(dataset),
+        dataset=dataset,
     )
 
 
@@ -110,7 +114,10 @@ def robots():
 @bp.get("/sitemap.xml")
 def sitemap():
     slugs = repositories.get_sitemap_slugs()
-    paths = [url_for("main.index"), url_for("main.catalog"), url_for("main.schema")]
+    paths = [url_for("main.index"), url_for("main.catalog")]
+    for slug in DATASETS:
+        paths.append(url_for("main.dataset", slug=slug))
+        paths.append(url_for("main.schema", dataset=slug))
     paths.extend(url_for("main.topic", slug=slug) for slug in slugs["topics"])
     paths.extend(url_for("main.task_detail", slug=slug) for slug in slugs["tasks"])
     return Response(
@@ -121,12 +128,29 @@ def sitemap():
 
 @bp.get("/")
 def index():
-    stats = repositories.get_stats(_client_id())
+    client_id = _client_id()
     return render_template(
         "index.html",
-        topics=repositories.get_topics(_client_id()),
-        stats=stats,
-        next_task=repositories.get_next_unsolved(_client_id()),
+        datasets=repositories.get_datasets(client_id),
+        stats=repositories.get_stats(client_id),
+        next_task=repositories.get_next_unsolved(client_id),
+    )
+
+
+@bp.get("/db/<slug>")
+def dataset(slug: str):
+    client_id = _client_id()
+    row = repositories.get_dataset_row(slug, client_id)
+    if row is None:
+        from flask import abort
+
+        abort(404)
+    return render_template(
+        "dataset.html",
+        dataset=row,
+        info=get_dataset(slug),
+        topics=repositories.get_topics(client_id, slug),
+        next_task=repositories.get_next_unsolved(client_id, slug),
     )
 
 
@@ -158,7 +182,10 @@ def catalog():
         "difficulty": request.args.get("difficulty", type=int),
         "kind": request.args.get("kind", "").strip(),
         "status": request.args.get("status", "all"),
+        "dataset": request.args.get("db", "").strip(),
     }
+    if filters["dataset"] not in DATASETS:
+        filters["dataset"] = ""
     if filters["status"] not in repositories.CATALOG_STATUSES:
         filters["status"] = "all"
     is_filtered = any(
@@ -169,6 +196,7 @@ def catalog():
         tasks=repositories.search_tasks(_client_id(), **filters),
         filters=filters,
         topics=repositories.get_topics(_client_id()),
+        datasets=repositories.get_datasets(_client_id()),
         tags=repositories.get_tags_with_counts(),
         noindex=is_filtered,
         canonical_path=url_for("main.catalog"),
@@ -198,16 +226,29 @@ def task_detail(slug: str):
     return _render_task(task, submitted_sql=submitted_sql)
 
 
-@bp.get("/schema")
-def schema():
+@bp.get("/schema", defaults={"dataset": "chinook"})
+@bp.get("/schema/<dataset>")
+def schema(dataset: str):
+    if dataset not in DATASETS:
+        from flask import abort
+
+        abort(404)
+    info = get_dataset(dataset)
     try:
-        tables = get_schema_tables()
+        tables = get_schema_tables(dataset=dataset)
         db_error = None
     except (OSError, sqlite3.Error):
         tables = []
-        current_app.logger.exception("Не удалось прочитать схему Chinook")
-        db_error = "Проверьте файл data/chinook.db и повторите попытку."
-    return render_template("schema.html", tables=tables, db_error=db_error)
+        current_app.logger.exception("Не удалось прочитать схему учебной базы")
+        db_error = f"Проверьте файл data/{info.file_name} и повторите попытку."
+    return render_template(
+        "schema.html",
+        tables=tables,
+        db_error=db_error,
+        info=info,
+        datasets=DATASETS.values(),
+        canonical_path=url_for("main.schema", dataset=dataset),
+    )
 
 
 @bp.get("/attempts")

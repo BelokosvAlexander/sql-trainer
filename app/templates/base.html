@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0c0c0d">
   {% set page_title = self.title()|trim %}
-  {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебной базе Chinook: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
+  {% set page_description_source %}{% block meta_description %}Онлайн-тренажёр SQL с практическими заданиями на учебных базах Chinook и Sakila: выполняйте запросы, проверяйте решения и отслеживайте прогресс.{% endblock %}{% endset %}
   {% set page_description = page_description_source|trim %}
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
@@ -23,7 +23,7 @@
   <meta property="og:image" content="{{ public_base_url ~ url_for('static', filename='og-sql-trainer.png') }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SQL BOOTCAMP — практические задания по SQL на базе Chinook">
+  <meta property="og:image:alt" content="SQL BOOTCAMP — практические задания по SQL на учебных базах">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
@@ -44,9 +44,9 @@
         <span class="brand-name">SQL<span class="brand-name__accent">BOOTCAMP</span></span>
       </a>
       <nav class="main-nav" aria-label="Основная навигация">
-        <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Темы</a>
+        <a href="{{ url_for('main.index') }}"{% if request.endpoint in ['main.index', 'main.dataset', 'main.topic'] %} aria-current="page"{% endif %}>Базы</a>
         <a href="{{ url_for('main.catalog') }}"{% if request.endpoint == 'main.catalog' %} aria-current="page"{% endif %}>Все задания</a>
-        <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схема базы</a>
+        <a href="{{ url_for('main.schema') }}"{% if request.endpoint == 'main.schema' %} aria-current="page"{% endif %}>Схемы</a>
         <a href="{{ url_for('main.attempts') }}"{% if request.endpoint == 'main.attempts' %} aria-current="page"{% endif %}>История</a>
         {% if current_user and current_user.role == 'admin' %}
           <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint in ['admin', 'reports'] %} aria-current="page"{% endif %}>Админка</a>
@@ -129,10 +129,11 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p class="footer-brand"><span class="brand-mark" aria-hidden="true">&gt;_</span> SQL BOOTCAMP <span class="muted">· практика SQL на учебной базе Chinook · бесплатно</span></p>
+      <p class="footer-brand"><span class="brand-mark" aria-hidden="true">&gt;_</span> SQL BOOTCAMP <span class="muted">· практика SQL на базах Chinook и Sakila · бесплатно</span></p>
       <nav class="footer-nav" aria-label="Ссылки в подвале">
         <a href="{{ url_for('main.catalog') }}">Все задания</a>
-        <a href="{{ url_for('main.schema') }}">Схема базы</a>
+        <a href="{{ url_for('main.schema') }}">Схема Chinook</a>
+        <a href="{{ url_for('main.schema', dataset='sakila') }}">Схема Sakila</a>
         <a href="{{ url_for('main.progress') }}">Мой прогресс</a>
       </nav>
     </div>
